@@ -1,6 +1,10 @@
 <?php
-const STATIC_FILES_URL = 'static_files_url';
-const CARD_SAVE_ALLOWED = 'card_save_allowed';
+if (!defined('STATIC_FILES_URL')) {
+    define('STATIC_FILES_URL', 'static_files_url');
+}
+if (!defined('CARD_SAVE_ALLOWED')) {
+    define('CARD_SAVE_ALLOWED', 'card_save_allowed');
+}
 ?>
 
 <form method="post" id="card_payment_form" name="card_payment_form"
@@ -13,7 +17,7 @@ const CARD_SAVE_ALLOWED = 'card_save_allowed';
                 <div class="tpay-row">
                     <div class="tpay-input-wrapper">
                         <div class="tpay-input-credit-card-number">
-                            <div class="tpay-input-label"><?php $lang->l('card_number'); ?></div>
+                            <div class="tpay-input-label"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('card_number')); ?></div>
                             <input id="card_number"
                                    pattern="\d*"
                                    autocompletetype="cc-number"
@@ -32,10 +36,10 @@ const CARD_SAVE_ALLOWED = 'card_save_allowed';
 
                     <?php if ($data['showPayerFields']) { ?>
                         <div class="tpay-input-wrapper">
-                            <div class="tpay-input-label"><?php $lang->l('name_on_card'); ?></div>
+                            <div class="tpay-input-label"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('name_on_card')); ?></div>
                             <input type="text"
                                    id="c_name"
-                                   placeholder="<?php $lang->l('name_surname'); ?>"
+                                   placeholder="<?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('name_surname')); ?>"
                                    autocomplete="off"
                                    name="client_name"
                                    maxlength="64"
@@ -50,7 +54,7 @@ const CARD_SAVE_ALLOWED = 'card_save_allowed';
             <div class="tpay-col">
                 <div class="tpay-row">
                     <div class="tpay-expiration-date-input tpay-input-wrapper">
-                        <div class="tpay-input-label"><?php $lang->l('expiration_date'); ?></div>
+                        <div class="tpay-input-label"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('expiration_date')); ?></div>
                         <input id="expiry_date"
                                maxlength="9"
                                type="tel"
@@ -63,7 +67,7 @@ const CARD_SAVE_ALLOWED = 'card_save_allowed';
                         />
                     </div>
                     <div class="tpay-cvv-input tpay-input-wrapper">
-                        <div class="tpay-input-label tpay-input-cvc" title="<?php $lang->l('signature'); ?>">CVC</div>
+                        <div class="tpay-input-label tpay-input-cvc" title="<?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('signature')); ?>">CVC</div>
                         <input id="cvc"
                                maxlength="4"
                                type="tel"
@@ -100,22 +104,65 @@ const CARD_SAVE_ALLOWED = 'card_save_allowed';
             <input type="checkbox" id="card_save" name="card_save"/>
             <label for="card_save"
                    class="tpay-info-label"
-                   title="<?php $lang->l('save_card_info'); ?>"><?php $lang->l('save_card'); ?>
+                   title="<?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('save_card_info')); ?>"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('save_card')); ?>
             </label>
         </div>
     <?php } ?>
-    <p id="info_msg_not_supported" style="display: none"><?php $lang->l('not_supported_card'); ?></p>
-    <p id="info_msg_not_valid" style="display: none"><?php $lang->l('not_valid_card'); ?></p>
+    <p id="info_msg_not_supported" style="display: none"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('not_supported_card')); ?></p>
+    <p id="info_msg_not_valid" style="display: none"><?php echo Tpay\OriginApi\Utilities\Util::escapeHtml($lang->get('not_valid_card')); ?></p>
 </form>
 
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/jquery.min.js"></script>
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/jquery.formance.min.js"></script>
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/jsencrypt.min.js"></script>
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/string_routines.js"></script>
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/jquery.payment.js"></script>
-<script type="text/javascript" src="<?php echo $data[STATIC_FILES_URL]; ?>View/JS/cardPayment.js"></script>
 <script type="text/javascript">
-    $(document).ready(function () {
-        new CardPayment('<?php echo $data['payment_redirect_path']; ?>', "<?php echo $data['rsa_key']; ?>");
-    });
+    (function () {
+        var staticBaseUrl = <?php echo Tpay\OriginApi\Utilities\Util::escapeJs(Tpay\OriginApi\Utilities\Util::sanitizeUrl($data[STATIC_FILES_URL])); ?>,
+            redirectUrl = <?php echo Tpay\OriginApi\Utilities\Util::escapeJs(Tpay\OriginApi\Utilities\Util::sanitizeUrl($data['payment_redirect_path'])); ?>,
+            rsaKey = <?php echo Tpay\OriginApi\Utilities\Util::escapeJs($data['rsa_key']); ?>,
+            queue = [];
+
+        if (typeof window.jQuery === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/jquery.min.js');
+        }
+        if (typeof window.jQuery === 'undefined' || typeof window.jQuery.formance === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/jquery.formance.min.js');
+        }
+        if (typeof window.JSEncrypt === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/jsencrypt.min.js');
+        }
+        if (typeof window.Base64 === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/string_routines.js');
+        }
+        if (typeof window.jQuery === 'undefined' || typeof window.jQuery.payment === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/jquery.payment.js');
+        }
+        if (typeof window.CardPayment === 'undefined') {
+            queue.push(staticBaseUrl + 'View/JS/cardPayment.js');
+        }
+
+        function initCardGate() {
+            if (typeof window.jQuery !== 'undefined' && typeof window.CardPayment === 'function') {
+                window.jQuery(function () {
+                    new window.CardPayment(redirectUrl, rsaKey);
+                });
+            }
+        }
+
+        function loadNext(index) {
+            if (index >= queue.length) {
+                initCardGate();
+                return;
+            }
+            var script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.src = queue[index];
+            script.onload = function () {
+                loadNext(index + 1);
+            };
+            script.onerror = function () {
+                loadNext(index + 1);
+            };
+            (document.head || document.getElementsByTagName('head')[0] || document.body).appendChild(script);
+        }
+
+        loadNext(0);
+    })();
 </script>

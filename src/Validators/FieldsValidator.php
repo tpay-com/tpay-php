@@ -11,7 +11,7 @@ trait FieldsValidator
     /**
      * FieldsConfigValidator card currency code
      *
-     * @param string $currency
+     * @param mixed $currency
      *
      * @throws TException
      *
@@ -19,7 +19,10 @@ trait FieldsValidator
      */
     public function validateCardCurrency($currency)
     {
-        if (strlen($currency) > 3 || strlen($currency) < 2) {
+        if (!is_string($currency) && !is_int($currency)) {
+            throw new TException(sprintf('Currency variable type %s not supported.', gettype($currency)));
+        }
+        if (strlen((string) $currency) > 3 || strlen((string) $currency) < 2) {
             throw new TException('Currency is invalid.');
         }
 
@@ -30,13 +33,13 @@ trait FieldsValidator
                 } elseif (array_key_exists((int) $currency, CurrencyCodesDictionary::CODES)) {
                     $currency = (int) $currency;
                 } else {
-                    throw new TException(sprintf('Currency %s is not supported or invalid.', $currency));
+                    throw new TException('Currency is not supported or invalid.');
                 }
 
                 break;
             case 'integer':
                 if (!array_key_exists($currency, CurrencyCodesDictionary::CODES)) {
-                    throw new TException(sprintf('Currency %s is not supported or invalid.', $currency));
+                    throw new TException('Currency is not supported or invalid.');
                 }
                 break;
             default:
@@ -104,7 +107,7 @@ trait FieldsValidator
     {
         $max = explode('_', $validator);
         $max = (int) $max[1];
-        if (strlen($value) > $max) {
+        if (strlen((string) $value) > $max) {
             throw new TException(
                 sprintf('Value of field "%s" is too long. Max %d characters', $name, $max)
             );
@@ -126,7 +129,7 @@ trait FieldsValidator
     {
         $min = explode('_', $validator);
         $min = (int) $min[1];
-        if (strlen($value) < $min) {
+        if (strlen((string) $value) < $min) {
             throw new TException(
                 sprintf('Value of field "%s" is too short. Min %d characters', $name, $min)
             );
@@ -147,6 +150,6 @@ trait FieldsValidator
         if (is_numeric($number)) {
             return true;
         }
-        throw new TException(sprintf('Value "%s" is not numeric.', $number));
+        throw new TException('Value is not numeric.');
     }
 }

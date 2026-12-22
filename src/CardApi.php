@@ -4,6 +4,7 @@ namespace Tpay\OriginApi;
 
 use Tpay\OriginApi\Dictionaries\CardDictionary;
 use Tpay\OriginApi\PaymentOptions\CardOptions;
+use Tpay\OriginApi\Utilities\CardSign;
 use Tpay\OriginApi\Utilities\TException;
 use Tpay\OriginApi\Utilities\Util;
 use Tpay\OriginApi\Validators\PaymentTypes\PaymentTypeCard;
@@ -24,6 +25,7 @@ class CardApi extends CardOptions
         $clientEmail,
         $saleDescription
     ) {
+        $this->assertValidOrderId();
         $params = [CardDictionary::METHOD => $this->method];
         if (!is_null($this->cardData)) {
             $params['card'] = $this->cardData;
@@ -57,9 +59,16 @@ class CardApi extends CardOptions
             $params['module'] = $this->moduleName;
         }
         $this->validateConfig(new PaymentTypeCard(), $params);
-        Util::log('Card request', print_r($params, true));
+        Util::log('Card request', print_r(Util::maskSensitiveData($params), true));
 
-        return $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        $response = $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        $this->verifyCardApiResponse($response);
+        $this->checkCardResponseFields($response, [
+            'currency' => $this->currency,
+            'amount' => $this->amount,
+        ]);
+
+        return $response;
     }
 
     /**
@@ -76,6 +85,7 @@ class CardApi extends CardOptions
      */
     public function presaleMethod($saleDescription)
     {
+        $this->assertValidOrderId();
         $params = [
             CardDictionary::AMOUNT => $this->amount,
             CardDictionary::METHOD => CardDictionary::PRESALE,
@@ -99,12 +109,12 @@ class CardApi extends CardOptions
         ];
         $params[CardDictionary::SIGN] = hash($this->cardHashAlg, implode('&', $hashParams));
         $params[CardDictionary::APIPASS] = $this->cardApiPass;
-        Util::log(
-            'Pre sale params with hash ',
-            print_r($params, true).'req url '.$this->cardsApiURL.$this->cardApiKey
-        );
+        Util::log('Pre sale params with hash ', print_r(Util::maskSensitiveData($params), true));
 
-        return $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        $response = $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        $this->verifyCardApiResponse($response);
+
+        return $response;
     }
 
     /**
@@ -138,9 +148,19 @@ class CardApi extends CardOptions
 
         $params[CardDictionary::SIGN] = hash($this->cardHashAlg, implode('&', $hashParams));
         $params[CardDictionary::APIPASS] = $this->cardApiPass;
-        Util::log('Sale request params', print_r($params, true));
+        Util::log('Sale request params', print_r(Util::maskSensitiveData($params), true));
 
-        return $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        $response = $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+        // The sale amount and currency belong to the previously created presale, not this object's defaults.
+        $this->verifyCardApiResponse($response);
+        $expected = ['sale_auth' => $saleAuthCode];
+        // cli_auth is covered by the verified sign only when returned; the sale is bound by sale_auth
+        if (is_array($response) && isset($response['cli_auth'])) {
+            $expected['cli_auth'] = $this->clientAuthCode;
+        }
+        $this->checkCardResponseFields($response, $expected, true);
+
+        return $response;
     }
 
     /**
@@ -160,6 +180,144 @@ class CardApi extends CardOptions
         $params[CardDictionary::APIPASS] = $this->cardApiPass;
 
         return $this->requests($this->cardsApiURL.$this->cardApiKey, $params);
+    }
+
+    /**
+     * Verify signed Origin API responses using the received fields, then bind them to the request.
+     * Error responses and the HTTPS 3DS challenge are the unsigned response types of the backend.
+     *
+     * @param mixed $response
+     *
+     * @throws TException
+     */
+    protected function verifyCardApiResponse($response)
+    {
+        if (!is_array($response)) {
+            return;
+        }
+
+        if (isset($response['3ds_url'])) {
+            $this->verify3dsUrl($response['3ds_url']);
+        }
+
+        if (!array_key_exists('status', $response)) {
+            if (isset($response['sale_auth']) && !isset($response['3ds_url'])) {
+                $data = CardSign::validate('sale_auth', $this->getCardScalarField($response, 'sale_auth'), true);
+                $this->assertCardResponseSign($response, $data);
+            }
+
+            return;
+        }
+        $data = CardSign::responseData($response);
+        $this->assertCardResponseSign($response, $data);
+    }
+
+    /**
+     * @param mixed $response
+     * @param array $expected       Fields known from this request
+     * @param bool  $requiresStatus A successful sale or refund must include a signed status
+     */
+    protected function checkCardResponseFields($response, array $expected, $requiresStatus = false)
+    {
+        if (!is_array($response)) {
+            return;
+        }
+        if (!array_key_exists('status', $response)) {
+            if ($requiresStatus && '1' === $this->getCardScalarField($response, CardDictionary::RESULT)) {
+                throw new TException('Missing status in Card API response');
+            }
+
+            return;
+        }
+
+        foreach ($expected as $field => $value) {
+            $actual = $this->getCardScalarField($response, $field);
+            if ('amount' === $field && is_numeric($value)) {
+                $value = Util::numberFormat((float) $value);
+                $actual = Util::numberFormat((float) $actual);
+            }
+            if ('currency' === $field) {
+                // codes below 100 (e.g. AUD 36) may be sent as "36" and returned as "036"
+                $value = CardSign::normalizeCurrency($value);
+                $actual = CardSign::normalizeCurrency($actual);
+                if (null === $value || null === $actual) {
+                    throw new TException(sprintf('Card API response - unexpected %s', $field));
+                }
+            }
+            if ((string) $value !== $actual) {
+                throw new TException(sprintf('Card API response - unexpected %s', $field));
+            }
+        }
+    }
+
+    /**
+     * @param mixed $url
+     *
+     * @throws TException
+     */
+    protected function verify3dsUrl($url)
+    {
+        $allowedHost = parse_url($this->cardsApiURL, PHP_URL_HOST);
+        $parts = is_string($url) ? parse_url($url) : false;
+
+        if (!is_array($parts)
+            || !isset($parts['scheme'], $parts['host'])
+            || 'https' !== strtolower($parts['scheme'])
+            || !is_string($allowedHost)
+            || strtolower($parts['host']) !== strtolower($allowedHost)
+            || isset($parts['user'])
+            || isset($parts['pass'])
+            || isset($parts['port'])
+            || 1 === preg_match('/[\s"\'<>\\\\]/', $url)
+        ) {
+            throw new TException('Card API response - invalid 3ds_url');
+        }
+    }
+
+    /**
+     * @param string $field
+     *
+     * @throws TException
+     *
+     * @return string
+     */
+    protected function getCardScalarField(array $data, $field)
+    {
+        if (!isset($data[$field])) {
+            return '';
+        }
+        if (!is_scalar($data[$field])) {
+            throw new TException(sprintf('Invalid card field: %s', $field));
+        }
+
+        return (string) $data[$field];
+    }
+
+    /**
+     * Rejects an order id that Tpay responses could not be verified with, before any request is sent
+     * (the property may also be set by a subclass).
+     *
+     * @throws TException
+     */
+    protected function assertValidOrderId()
+    {
+        if (null !== $this->orderID && '' !== $this->orderID) {
+            CardSign::validateOrderId($this->orderID);
+        }
+    }
+
+    /** @param string $data concatenated signed response fields */
+    private function assertCardResponseSign(array $response, $data)
+    {
+        if (!is_string($this->cardVerificationCode) || '' === $this->cardVerificationCode) {
+            throw new TException('Card verification code is not configured');
+        }
+        $sign = $this->getCardScalarField($response, CardDictionary::SIGN);
+        $hash = hash($this->cardHashAlg, $data.$this->cardVerificationCode);
+
+        if ('' === $sign || !hash_equals($hash, strtolower($sign))) {
+            throw new TException('Card API response - invalid checksum');
+        }
     }
 
     /** @return array<string, string> */

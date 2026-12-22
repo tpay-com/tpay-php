@@ -3,6 +3,7 @@
 namespace Tpay\OriginApi;
 
 use Tpay\OriginApi\Dictionaries\CardDictionary;
+use Tpay\OriginApi\Utilities\CardSign;
 use Tpay\OriginApi\Utilities\TException;
 use Tpay\OriginApi\Utilities\Util;
 
@@ -47,7 +48,7 @@ class PaymentCard extends CardApi
             $clientEmail,
             $orderDesc
         );
-        Util::log($this->method.' response', print_r($response, true));
+        Util::log($this->method.' response', print_r(Util::maskSensitiveData($response), true));
 
         return $response;
     }
@@ -71,9 +72,10 @@ class PaymentCard extends CardApi
     }
 
     /**
-     * Check md5 sum to validate tpay response.
-     * The values of variables that md5 sum includes are available only for
-     * merchant and tpay system.
+     * Check "sign" of a card payment result:
+     * hash(alg, type + test_mode + sale_auth + sale_ref + order_id + cli_auth + card + currency + amount + date
+     *      + status + reason + verification_code), where order_id, cli_auth, currency and amount are the values set on
+     *      this object. The arguments must match the CardSign formats.
      *
      * @param string $sign
      * @param string $saleAuth
@@ -82,7 +84,8 @@ class PaymentCard extends CardApi
      * @param string $status
      * @param string $testMode
      * @param string $sale
-     * @param string $reason
+     * @param mixed  $reason
+     * @param string $saleRef
      *
      * @throws TException
      */
@@ -94,13 +97,66 @@ class PaymentCard extends CardApi
         $status,
         $testMode = '',
         $sale = 'sale',
-        $reason = ''
+        $reason = '',
+        $saleRef = ''
     ) {
-        $hash = hash($this->cardHashAlg, $sale.$testMode.$saleAuth.$this->orderID.$this->clientAuthCode
-            .$card.$this->currency.$this->amount.$saleDate.$status.$reason.$this->cardVerificationCode);
+        if (!is_string($this->cardVerificationCode) || '' === trim($this->cardVerificationCode)) {
+            throw new TException('Card verification code is not configured');
+        }
+        if (null === $reason || false === $reason) {
+            $reason = '';
+        }
+        if (!is_scalar($reason)) {
+            throw new TException('Invalid card field: reason');
+        }
+        $type = CardSign::validate('type', $sale, true);
+        $validatedSaleRef = CardSign::validate('sale_ref', $saleRef, false);
+        if ('sale' === $type && '' !== $validatedSaleRef) {
+            throw new TException('Unexpected card field: sale_ref');
+        }
+        $validatedAmount = CardSign::validate('amount', $this->amount, true);
+        $amountValue = (is_float($this->amount) || is_int($this->amount))
+            ? Util::numberFormat((float) $this->amount)
+            : $validatedAmount;
+        $data = $type
+            .CardSign::validate('test_mode', $testMode, false)
+            .CardSign::validate('sale_auth', $saleAuth, true)
+            .$validatedSaleRef
+            .CardSign::validate('order_id', $this->orderID, false)
+            .CardSign::validate('cli_auth', $this->clientAuthCode, false)
+            .CardSign::validate('card', $card, true)
+            .CardSign::validate('currency', $this->currency, true)
+            .$amountValue
+            .CardSign::validate('date', $saleDate, true)
+            .CardSign::validate('status', $status, true)
+            .(string) $reason;
+        $hash = hash($this->cardHashAlg, $data.$this->cardVerificationCode);
 
-        if ($sign !== $hash) {
+        if (!is_string($sign) || '' === $sign || !hash_equals($hash, strtolower($sign))) {
             throw new TException('Card payment - invalid checksum');
+        }
+    }
+
+    /**
+     * Verify "sign" of card notification (raw POST fields):
+     * hash(alg, type + test_mode + sale_auth + sale_ref + order_id + cli_auth + card + currency + amount + date + status
+     *      + reason + verification_code). The fields must match the CardSign formats.
+     *
+     * @param array $post raw notification fields
+     *
+     * @throws TException
+     */
+    public function validateCardNotificationSign(array $post)
+    {
+        if (!is_string($this->cardVerificationCode) || '' === $this->cardVerificationCode) {
+            throw new TException('Card verification code is not configured');
+        }
+        $data = CardSign::notificationData($post);
+        $sign = $this->getCardScalarField($post, CardDictionary::SIGN);
+        $hash = hash($this->cardHashAlg, $data.$this->cardVerificationCode);
+
+        if ('' === $sign || !hash_equals($hash, strtolower($sign))) {
+            throw new TException('Card notification - invalid checksum');
         }
     }
 }

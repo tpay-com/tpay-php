@@ -3,17 +3,25 @@ name: Static code analysis
 on:
   push:
 
+permissions:
+  contents: read
+
 jobs:
   analyse:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: 8.2
           extensions: none, curl, dom, mbstring, simplexml, tokenizer, xml, xmlwriter
           coverage: none
+
+      # PHPStan loads ../vendor/autoload.php (bootstrapFiles), so the library dependencies must be installed.
+      - run: composer install --no-dev --no-progress --classmap-authoritative
 
       - run: composer validate --strict
 

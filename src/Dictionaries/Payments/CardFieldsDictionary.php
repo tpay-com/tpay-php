@@ -111,7 +111,7 @@ class CardFieldsDictionary
         ],
         // Merchant optional value
         FieldsConfigDictionary::ORDER_ID => [
-            FieldsConfigDictionary::REQUIRED => true,
+            FieldsConfigDictionary::REQUIRED => false,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::STRING,
             FieldsConfigDictionary::VALIDATION => [
                 FieldsConfigDictionary::STRING,
@@ -132,7 +132,7 @@ class CardFieldsDictionary
             FieldsConfigDictionary::VALIDATION => [
                 FieldsConfigDictionary::STRING,
                 FieldsConfigDictionary::MAXLENGTH_128,
-                FieldsConfigDictionary::MINLENGTH_40,
+                FieldsConfigDictionary::MINLENGTH_32,
             ],
         ],
         // Created sale/refund id
@@ -143,6 +143,11 @@ class CardFieldsDictionary
                 FieldsConfigDictionary::STRING,
                 FieldsConfigDictionary::MAXLENGTH_40,
             ],
+        ],
+        'sale_ref' => [
+            FieldsConfigDictionary::REQUIRED => false,
+            FieldsConfigDictionary::TYPE => FieldsConfigDictionary::STRING,
+            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::STRING, FieldsConfigDictionary::MAXLENGTH_40],
         ],
         // Created client token
         'cli_auth' => [
@@ -155,20 +160,20 @@ class CardFieldsDictionary
         ],
         // Date of accounting/deregistering
         'date' => [
-            FieldsConfigDictionary::REQUIRED => true,
+            FieldsConfigDictionary::REQUIRED => false,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::STRING,
             FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::STRING],
         ],
-        // carry value of 1 if account has test mode, otherwise parameter not sent
+        // carry value of 1 if account has test mode, otherwise parameter not sent (or 0)
         FieldsConfigDictionary::TEST_MODE => [
             FieldsConfigDictionary::REQUIRED => false,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::INT,
-            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::INT],
+            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::OPTIONS],
             FieldsConfigDictionary::OPTIONS => [0, 1],
         ],
         // shortcut for client card number, eg ****5678
         'card' => [
-            FieldsConfigDictionary::REQUIRED => true,
+            FieldsConfigDictionary::REQUIRED => false,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::STRING,
             FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::STRING, 'maxlength_8', 'minlength_8'],
         ],
@@ -182,7 +187,7 @@ class CardFieldsDictionary
         FieldsConfigDictionary::CURRENCY => [
             FieldsConfigDictionary::REQUIRED => true,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::INT,
-            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::FLOAT, 'maxlength_3', 'minlength_3'],
+            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::INT, 'maxlength_3'],
         ],
         'reason' => [
             FieldsConfigDictionary::REQUIRED => false,

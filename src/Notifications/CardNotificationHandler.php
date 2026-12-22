@@ -13,15 +13,13 @@ class CardNotificationHandler extends PaymentCard
 {
     /**
      * Check cURL request from tpay server after payment.
-     * This method check server ip, required fields and md5 checksum sent by payment server.
+     * Checks server IP, required fields and "sign" before confirming the notification to Tpay.
      * Display information to prevent sending repeated notifications.
      *
      * @throws TException
      */
     public function handleNotification()
     {
-        Util::log('Card notification', "POST params: \n".print_r($_POST, true));
-
         /** @var string $notificationType */
         $notificationType = Util::post('type', CardDictionary::STRING);
 
@@ -35,6 +33,10 @@ class CardNotificationHandler extends PaymentCard
         if (true === $this->validateServerIP && false === $this->isTpayServer()) {
             throw new TException('Request is not from secure server');
         }
+
+        // verify "sign" on raw POST values
+        $this->validateCardNotificationSign($_POST);
+        Util::log('Card notification', "Verified params: \n".print_r(Util::maskSensitiveData($response), true));
 
         echo json_encode([CardDictionary::RESULT => '1']);
 

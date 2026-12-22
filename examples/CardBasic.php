@@ -56,7 +56,7 @@ final class CardBasic extends PaymentCardForms
             $transactionId = $transaction['sale_auth'];
             header("Location: https://secure.tpay.com/cards/?sale_auth={$transactionId}");
         } catch (TException $e) {
-            echo 'Unable to generate transaction. Reason: '.$e->getMessage();
+            echo 'Unable to generate transaction. Reason: '.htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
         }
     }
 }

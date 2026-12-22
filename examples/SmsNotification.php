@@ -19,7 +19,8 @@ final class SmsNotification extends PaymentSMS
 
     public function handleSmsNotification()
     {
-        $result = $this->doSmsRequest();
+        // hash (tfHash) of YOUR SMS widget from the merchant panel - codes of other widgets are rejected
+        $result = $this->setExpectedTfHash('your_widget_hash')->doSmsRequest();
 
         echo '<h1>sprawdzenie SMS</h1>';
         echo 'result: '.(int) $result;

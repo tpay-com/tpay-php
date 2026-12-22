@@ -2,9 +2,14 @@
  * Created by tpay.com
  */
 
-var blikResult, button, register = 0, attempt = 0, title;
+var blikResult, register = 0, attempt = 0, title;
 var buttonDiv = document.getElementById('tpayBlikButton');
-var loaderGif = '<img src="https://tpay.com/wp-content/themes/corpress/assets/images/loading.gif">';
+var loader = document.createElement('img');
+loader.src = 'https://tpay.com/wp-content/themes/corpress/assets/images/loading.gif';
+loader.style.display = 'none';
+if (buttonDiv && buttonDiv.parentNode) {
+    buttonDiv.parentNode.insertBefore(loader, buttonDiv.nextSibling);
+}
 var code = document.getElementById("blikcode");
 
 function showHide(ID, bool) {
@@ -40,13 +45,13 @@ function ajax(data) {
     var xhr = new XMLHttpRequest();
     xhr.onreadystatechange = function () {
         if (this.readyState === 4 && this.status === 200) {
-            console.log(xhr.responseText);
             blikResult = xhr.responseText.split(",");
         }
     };
 
-    xhr.open("GET", "OneClick.php?" + data, true);
-    xhr.send();
+    xhr.open("POST", "OneClick.php", true);
+    xhr.setRequestHeader("Content-Type", "application/x-www-form-urlencoded");
+    xhr.send(data);
 }
 $( document ).ready(function() {
     ajax(('getTitle'));
@@ -59,22 +64,24 @@ $( document ).ready(function() {
 function blikHandler() {
     // call first function and pass in a callback function which
     // first function runs when it has completed
-    button = buttonDiv.innerHTML;
-    buttonDiv.innerHTML = loaderGif;
+    // the button is hidden, not re-rendered, so its event handlers are kept
+    buttonDiv.style.display = 'none';
+    loader.style.display = '';
     if (attempt === 0) {
-        ajax('tryOneClick&title=' + title);
+        ajax('tryOneClick&title=' + encodeURIComponent(title));
         setTimeout(function () {
             checkResponse();
         }, 5000);
     } else if (attempt === 1) {
         var e = document.getElementById("blikSwitch");
         var key = e.options[e.selectedIndex].value;
-        ajax('aliasKey=' + key + '&title=' + title);
+        ajax('aliasKey=' + encodeURIComponent(key) + '&title=' + encodeURIComponent(title));
         setTimeout(function () {
             checkResponse();
         }, 5000);
     } else {
-        ajax('code=' + code.value + '&title=' + title + '&register=' + register);
+        ajax('code=' + encodeURIComponent(code.value) + '&title=' + encodeURIComponent(title)
+            + '&register=' + encodeURIComponent(register));
         setTimeout(function () {
             checkResponse();
         }, 5000);
@@ -84,7 +91,11 @@ function checkResponse() {
     var i = 0;
 
     if (blikResult[i] === '1') {
-        document.getElementById("blikOneClickForm").innerHTML = "<p>SUKCES!</p>";
+        var form = document.getElementById("blikOneClickForm");
+        var message = document.createElement("p");
+        message.textContent = "SUKCES!";
+        form.textContent = "";
+        form.appendChild(message);
     } else if (blikResult[i] === '0') {
         showT6();
         attempt = 2;
@@ -93,5 +104,6 @@ function checkResponse() {
         showAliases();
         attempt = 1;
     }
-    buttonDiv.innerHTML = button;
+    loader.style.display = 'none';
+    buttonDiv.style.display = '';
 }

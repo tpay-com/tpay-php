@@ -33,7 +33,10 @@ class BasicReports extends TransactionApi
         $response = $this->requests($url, $postData);
 
         $this->checkError($response);
-        $response[static::REPORT] = base64_decode($response[static::REPORT]);
+        $rawReport = isset($response[static::REPORT]) && is_string($response[static::REPORT])
+            ? (string) base64_decode($response[static::REPORT])
+            : '';
+        $response[static::REPORT] = $rawReport;
         if (false === $raw) {
             $response = $this->associateReportArray($response);
         }
@@ -63,36 +66,95 @@ class BasicReports extends TransactionApi
      */
     private function associateReportArray($response)
     {
-        $allReportCsvLines = explode(self::CSV_EOL, $response['report']);
-
-        $reportCsvLines = $this->removeCsvHeader($allReportCsvLines);
-
-        $isEmpty = count($reportCsvLines) < 2;
-        if ($isEmpty) {
+        if (!isset($response['report']) || !is_string($response['report']) || '' === trim($response['report'])) {
             return;
         }
 
-        $firstRowData = array_shift($reportCsvLines);
-        $columnNames = $this->removeLineCounterColumn(
-            $this->csvLineToArray($firstRowData)
-        );
+        $reportCsvRows = $this->parseCsvRows($response['report']);
+        $reportCsvRows = $this->removeCsvHeader($reportCsvRows);
+
+        if (count($reportCsvRows) < 2) {
+            return;
+        }
+
+        $columnNames = $this->removeLineCounterColumn((array) array_shift($reportCsvRows));
+        while (!empty($columnNames) && '' === trim((string) end($columnNames))) {
+            array_pop($columnNames);
+        }
+        $columnCount = count($columnNames);
+        if (0 === $columnCount) {
+            return;
+        }
 
         $result = [];
-        while (false === empty($reportCsvLines)) {
-            $rowData = array_shift($reportCsvLines);
-
-            if (empty($rowData)) {
-                break;
+        foreach ($reportCsvRows as $rowValues) {
+            if (!is_array($rowValues) || [null] === $rowValues || [] === $rowValues) {
+                continue;
+            }
+            if (1 === count($rowValues) && '' === trim((string) $rowValues[0])) {
+                continue;
             }
 
-            $values = $this->removeLineCounterColumn(
-                $this->csvLineToArray($rowData)
-            );
+            $values = $this->removeLineCounterColumn($rowValues);
+            $valueCount = count($values);
+            if (0 === $valueCount) {
+                continue;
+            }
+            if ($valueCount > $columnCount) {
+                // Trim trailing empty cells produced by a trailing semicolon, or skip malformed summary lines
+                while (count($values) > $columnCount && '' === trim((string) end($values))) {
+                    array_pop($values);
+                }
+            }
+            if (count($values) < $columnCount) {
+                $values = array_pad($values, $columnCount, '');
+            } elseif (count($values) > $columnCount) {
+                $values = array_slice($values, 0, $columnCount);
+            }
 
-            $result[] = array_combine($columnNames, $values);
+            $combined = array_combine($columnNames, $values);
+            if (is_array($combined)) {
+                $result[] = $combined;
+            }
         }
 
         return $result;
+    }
+
+    /**
+     * Parse RFC-4180 CSV content (including quoted multi-line fields) into an array of row arrays.
+     *
+     * @param string $csvContent
+     *
+     * @return array<int, array<int, null|string>>
+     */
+    private function parseCsvRows($csvContent)
+    {
+        $normalized = preg_replace('/^\xEF\xBB\xBF/', '', $csvContent);
+        $normalized = is_string($normalized) ? str_replace("\r\n", "\n", $normalized) : $csvContent;
+        $stream = @fopen('php://temp', 'r+');
+        if (false === $stream) {
+            $lines = explode(self::CSV_EOL, $normalized);
+            $rows = [];
+            foreach ($lines as $line) {
+                $rows[] = $this->csvLineToArray($line);
+            }
+
+            return $rows;
+        }
+
+        fwrite($stream, $normalized);
+        rewind($stream);
+
+        $rows = [];
+        while (false !== ($row = fgetcsv($stream, 0, self::CSV_SEPARATOR, '"', '\\'))) {
+            if (false !== $row) {
+                $rows[] = $row;
+            }
+        }
+        fclose($stream);
+
+        return $rows;
     }
 
     /** @return array */

@@ -34,6 +34,7 @@ class VariableTypesValidator
             FieldsConfigDictionary::ARR => new ArrayType(),
             FieldsConfigDictionary::BOOLEAN => new BooleanType(),
             FieldsConfigDictionary::CUSTOM_DESCRIPTION => new DescriptionType(),
+            FieldsConfigDictionary::COUNTRY_CODE => new CountryCodeType(),
             'CountryCode' => new CountryCodeType(),
         ];
         if (array_key_exists($type, $a)) {

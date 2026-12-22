@@ -55,7 +55,7 @@ final class CardGate extends PaymentCardForms
         if ('on' === $saveCard) {
             $this->setOneTimer(false);
         }
-        $this->setAmount(123)->setCurrency(985)->setOrderID('test payment 123');
+        $this->setAmount(123)->setCurrency(985)->setOrderID('test-payment-123');
         $this->setLanguage('en')->setReturnUrls('https://tpay.com', 'https://google.pl');
 
         return false === $failOver

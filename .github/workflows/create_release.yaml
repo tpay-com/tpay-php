@@ -4,17 +4,36 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to create'
+        description: 'Version to create (X.Y.Z)'
         required: true
+        type: string
+
+permissions:
+  contents: read
 
 jobs:
   create_release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # create tag + GitHub release
+    env:
+      # Untrusted user input - only ever referenced as quoted "$RELEASE_VERSION" in scripts.
+      RELEASE_VERSION: ${{ inputs.version }}
 
     steps:
-      - uses: actions/checkout@v3
+      - name: Validate version
+        run: |
+          if [[ ! "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid version (expected X.Y.Z)"
+            exit 1
+          fi
 
-      - uses: shivammathur/setup-php@v2
+      - name: Checkout source
+        uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: 5.6
           extensions: none, curl, dom, mbstring, simplexml, tokenizer, xml, xmlwriter, json
@@ -27,9 +46,11 @@ jobs:
       - run: zip -ur tpay-php.zip vendor/
 
       - name: Create Github release
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
-          tag: ${{ github.event.inputs.version }}
-          name: "v${{ github.event.inputs.version }}"
+          tag: ${{ env.RELEASE_VERSION }}
+          name: "v${{ env.RELEASE_VERSION }}"
+          # Tag the exact commit the artifact was built from.
+          commit: ${{ github.sha }}
           generateReleaseNotes: true
           artifacts: tpay-php.zip

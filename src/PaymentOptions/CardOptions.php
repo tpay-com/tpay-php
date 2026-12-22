@@ -3,6 +3,7 @@
 namespace Tpay\OriginApi\PaymentOptions;
 
 use Tpay\OriginApi\Dictionaries\FieldsConfigDictionary;
+use Tpay\OriginApi\Utilities\CardSign;
 use Tpay\OriginApi\Utilities\ObjectsHelper;
 use Tpay\OriginApi\Utilities\TException;
 
@@ -41,10 +42,10 @@ class CardOptions extends ObjectsHelper
     /** @var string */
     protected $clientAuthCode = '';
 
-    /** @var string */
+    /** @var float|int|string */
     protected $amount;
 
-    /** @var string */
+    /** @var null|string */
     protected $moduleName;
 
     public function __construct()
@@ -83,19 +84,24 @@ class CardOptions extends ObjectsHelper
     }
 
     /**
-     * @param string $orderID
+     * Order id must match CardSign::FORMATS['order_id'] (1-40 characters A-Z a-z 0-9 + / = _ . : # -),
+     * otherwise Tpay responses and notifications for the sale could not be verified. Empty value - no order id.
+     *
+     * @param null|int|string $orderID
+     *
+     * @throws TException
      *
      * @return $this
      */
     public function setOrderID($orderID)
     {
-        $this->orderID = $orderID;
+        $this->orderID = (null === $orderID || '' === $orderID) ? '' : CardSign::validateOrderId($orderID);
 
         return $this;
     }
 
     /**
-     * @param string $oneTimer
+     * @param bool $oneTimer
      *
      * @return $this
      */
@@ -119,7 +125,7 @@ class CardOptions extends ObjectsHelper
     }
 
     /**
-     * @param string $enablePowUrl
+     * @param bool $enablePowUrl
      *
      * @return $this
      */
@@ -169,7 +175,7 @@ class CardOptions extends ObjectsHelper
     }
 
     /**
-     * @param string $amount
+     * @param float|int|string $amount
      *
      * @return $this
      */

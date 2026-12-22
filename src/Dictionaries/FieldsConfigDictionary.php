@@ -36,4 +36,5 @@ class FieldsConfigDictionary
     const LANGUAGE = 'language';
     const CODE = 'code';
     const NAME = 'name';
+    const COUNTRY_CODE = 'country_code';
 }

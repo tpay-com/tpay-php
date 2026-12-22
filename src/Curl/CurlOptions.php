@@ -2,13 +2,31 @@
 
 namespace Tpay\OriginApi\Curl;
 
+use Tpay\OriginApi\Utilities\Util;
+
+/**
+ * TLS peer and host name verification is enabled by default since 3.0.0; disabling it logs a warning
+ * and raises E_USER_WARNING.
+ */
 class CurlOptions
 {
-    private $verifyHost = 0;
+    const TLS_WARNING = 'Tpay library: TLS certificate verification is DISABLED for outgoing API requests. This is insecure and must never be used in production.';
+
+    private $verifyHost = 2;
     private $timeout = 30;
     private $connectTimeout = 15;
-    private $verifyPeer = false;
-    private $verbose = true;
+    private $verifyPeer = true;
+
+    /** @var null|string path to CA bundle (CURLOPT_CAINFO) */
+    private $caInfo;
+
+    /**
+     * CURLOPT_VERBOSE (disabled by default).
+     *
+     * @var bool
+     */
+    private $verbose = false;
+
     private $post = true;
     private $returnTransfer = true;
     private $failOnError = true;
@@ -43,7 +61,7 @@ class CurlOptions
     }
 
     /**
-     * Set host verification
+     * Set host verification (0 disables it - INSECURE, logs a warning and raises E_USER_WARNING)
      *
      * @param int $verifyHost
      *
@@ -51,21 +69,64 @@ class CurlOptions
      */
     public function setVerifyHost($verifyHost)
     {
-        $this->verifyHost = (int) $verifyHost;
+        if (0 === (int) $verifyHost) {
+            static::warnAboutDisabledTlsVerification('CURLOPT_SSL_VERIFYHOST=0');
+            $this->verifyHost = 0;
+        } else {
+            // only 0 (off) and 2 (full host name check) are meaningful; libcurl treats 1 like 2 or rejects it
+            $this->verifyHost = 2;
+        }
 
         return $this;
     }
 
     /**
-     * Disable peer verification
+     * Disable peer verification (INSECURE - logs a warning and raises E_USER_WARNING)
      *
      * @return object
      */
     public function disableVerifyPeer()
     {
+        static::warnAboutDisabledTlsVerification('CURLOPT_SSL_VERIFYPEER=false');
         $this->verifyPeer = false;
 
         return $this;
+    }
+
+    /**
+     * Disable both TLS peer and host name verification (INSECURE - logs a warning and raises E_USER_WARNING once)
+     *
+     * @return object
+     */
+    public function disableTlsVerification()
+    {
+        static::warnAboutDisabledTlsVerification('CURLOPT_SSL_VERIFYPEER=false, CURLOPT_SSL_VERIFYHOST=0');
+        $this->verifyPeer = false;
+        $this->verifyHost = 0;
+
+        return $this;
+    }
+
+    /**
+     * Use custom CA bundle file to verify TLS certificates (instead of disabling verification)
+     *
+     * @param null|string $caInfo
+     *
+     * @return object
+     */
+    public function setCaInfo($caInfo)
+    {
+        $this->caInfo = (null === $caInfo || '' === $caInfo) ? null : (string) $caInfo;
+
+        return $this;
+    }
+
+    /** @param string $option */
+    public static function warnAboutDisabledTlsVerification($option)
+    {
+        $message = static::TLS_WARNING.' ('.$option.')';
+        Util::log('SECURITY WARNING', $message);
+        trigger_error($message, E_USER_WARNING);
     }
 
     /**
@@ -141,7 +202,7 @@ class CurlOptions
     }
 
     /**
-     * enable Verbose
+     * Enable Verbose - for local debugging only (the request URL, including the API key, goes to STDERR).
      *
      * @return object
      */
@@ -202,7 +263,7 @@ class CurlOptions
 
     public function getOptionsArray()
     {
-        return [
+        $options = [
             CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
             CURLOPT_FOLLOWLOCATION => $this->followLocation,
             CURLOPT_SSL_VERIFYHOST => $this->verifyHost,
@@ -213,5 +274,10 @@ class CurlOptions
             CURLOPT_RETURNTRANSFER => $this->returnTransfer,
             CURLOPT_FAILONERROR => $this->failOnError,
         ];
+        if (null !== $this->caInfo) {
+            $options[CURLOPT_CAINFO] = $this->caInfo;
+        }
+
+        return $options;
     }
 }

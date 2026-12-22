@@ -60,7 +60,7 @@ final class CardGateExtended extends PaymentCardForms
 
     private function setPaymentParameters()
     {
-        $this->setAmount(1)->setCurrency(985)->setOrderID('test payment 123');
+        $this->setAmount(1)->setCurrency(985)->setOrderID('test-payment-123');
         $this->setLanguage('en')->setReturnUrls('https://tpay.com', 'https://google.pl');
     }
 

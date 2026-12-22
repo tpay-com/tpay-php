@@ -9,8 +9,18 @@
 >
     <projectFiles>
         <directory name='../src/' />
-        <ignoreFiles>
-            <directory name="../src/View/Templates/"/>
-        </ignoreFiles>
     </projectFiles>
+    <globals>
+        <!-- variables available in src/View/Templates/*.php (included by Util::parseTemplate()) -->
+        <var name='data' type='array' />
+        <var name='lang' type='Tpay\OriginApi\Utilities\Lang' />
+    </globals>
+    <issueHandlers>
+        <!-- FileLogger is declared once per PSR-3 version (src/Utilities/FileLogger.php) -->
+        <DuplicateClass>
+            <errorLevel type='suppress'>
+                <file name='../src/Utilities/FileLogger.php' />
+            </errorLevel>
+        </DuplicateClass>
+    </issueHandlers>
 </psalm>

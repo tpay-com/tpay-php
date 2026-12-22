@@ -3,6 +3,9 @@ name: Continuous integration
 on:
   push:
 
+permissions:
+  contents: read
+
 jobs:
   check:
     name: PHP ${{ matrix.php-version }}
@@ -23,9 +26,11 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: ${{ matrix.php-version }}
           extensions: none, curl, dom, json, mbstring, tokenizer, xml, xmlwriter
@@ -33,9 +38,9 @@ jobs:
 
       - id: composer-cache
         shell: bash
-        run: echo "dir=$(composer config cache-dir)" >> $GITHUB_OUTPUT
+        run: echo "dir=$(composer config cache-dir)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/cache@v3
+      - uses: actions/cache@6f8efc29b200d32929f49075959781ed54ec270c # v3
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}

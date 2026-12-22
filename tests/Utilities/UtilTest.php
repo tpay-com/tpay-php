@@ -7,65 +7,66 @@ use Tpay\OriginApi\Utilities\Util;
 
 class UtilTest extends TestCase
 {
-    public function testLogged()
+    /** @var string */
+    private $logDir;
+
+    /** @before */
+    public function prepare()
+    {
+        LoggerTest::setLoggerState(null);
+        $this->logDir = sys_get_temp_dir().'/tpay_util_test_'.uniqid().'/';
+        mkdir($this->logDir);
+    }
+
+    /** @after */
+    public function cleanUp()
     {
         Util::$loggingEnabled = true;
         Util::$customLogPatch = null;
+        LoggerTest::setLoggerState(null);
+        array_map('unlink', glob($this->logDir.'*') ?: []);
+        @rmdir($this->logDir);
+    }
+
+    public function testNoLogFileByDefault()
+    {
+        Util::log('test', 'test');
+        Util::logLine('test');
+
+        clearstatcache();
+        $this->assertFalse(file_exists(sprintf('%s/../../src/Logs/log_%s.log', __DIR__, date('Y-m-d'))));
+    }
+
+    public function testLogged()
+    {
+        Util::$customLogPatch = $this->logDir;
 
         Util::log('test', 'test');
 
         $this->assertFileExists($this->logFilename());
-
-        $this->deleteTestLog();
     }
 
     public function testLineLogged()
     {
-        Util::$loggingEnabled = true;
-        Util::$customLogPatch = null;
+        Util::$customLogPatch = $this->logDir;
 
         Util::logLine('test');
 
         $this->assertFileExists($this->logFilename());
-
-        $this->deleteTestLog();
     }
 
     public function testDisableLogging()
     {
         Util::$loggingEnabled = false;
+        Util::$customLogPatch = $this->logDir;
 
         Util::log('test', 'test');
 
         $this->assertFalse(is_readable($this->logFilename()));
     }
 
-    public function testCustomLogPath()
-    {
-        Util::$loggingEnabled = true;
-        Util::$customLogPatch = __DIR__.'/../';
-
-        Util::log('test', 'test');
-
-        $this->assertSame(__DIR__.'/../', Util::$customLogPatch);
-        $this->assertFileExists($this->logFilename());
-
-        $this->deleteTestLog();
-    }
-
     protected function logFilename()
     {
-        $logFileName = sprintf('log_%s.log', date('Y-m-d'));
-
-        if (Util::$customLogPatch) {
-            return sprintf('%s%s', Util::$customLogPatch, $logFileName);
-        }
-
-        return sprintf('%s/../../src/Logs/%s', __DIR__, $logFileName);
-    }
-
-    protected function deleteTestLog()
-    {
-        unlink($this->logFilename());
+        return sprintf('%slog_%s.log', $this->logDir, date('Y-m-d'));
     }
 }

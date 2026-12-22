@@ -1,4 +1,4 @@
-<link rel="stylesheet" type="text/css" href="<?php echo $data['static_files_url']; ?>View/Styles/style.css"/>
+<link rel="stylesheet" type="text/css" href="<?php echo Tpay\OriginApi\Utilities\Util::escapeHtml(Tpay\OriginApi\Utilities\Util::sanitizeUrl($data['static_files_url'])); ?>View/Styles/style.css"/>
 <div class="tpay-insidebg" id="main-payment">
     <div class="tpay-header-wrapper">
         <div class="tpay-header-logo">
@@ -38,53 +38,98 @@
         changeOption = function () {
             document.getElementById('tpay-channel-input').value = document.getElementById('tpay-bank-list').value;
         };
-    s.src = 'https://secure.tpay.com/groups-<?php echo $data['merchant_id'].$data['online_only']; ?>.js';
+    s.src = 'https://secure.tpay.com/groups-<?php echo (int) $data['merchant_id'], (int) $data['online_only']; ?>.js';
     s.onload = function () {
-        var str = '',
+        var main = document.createDocumentFragment(),
+            rest = document.createDocumentFragment(),
             i,
-            str2 = '',
-            tile,
             others = [157, 106, 109, 148, 104],
             group,
             id,
-            groupName,
-            logoSrc;
-        <?php if (false === $data['small_list']) { ?>
-        for (i in tr_groups) {
-            group = tr_groups[i];
-            id = group[0];
-            groupName = group[1];
-            logoSrc = group[3];
+            option,
+            bankList;
 
-            tile = getBankTile(id, groupName, logoSrc);
-            if (inArray(id, others) === false) {
-                str += tile;
-            } else {
-                str2 += tile;
-            }
+        if (typeof tr_groups !== 'object' || tr_groups === null) {
+            return;
         }
-        bank_selection_form.innerHTML = str + str2;
-        <?php } else { ?>
+        <?php if (false === $data['small_list']) { ?>
+        clearNode(bank_selection_form);
         for (i in tr_groups) {
+            if (!Object.prototype.hasOwnProperty.call(tr_groups, i)) {
+                continue;
+            }
             group = tr_groups[i];
-            id = group[0];
-            groupName = group[1];
-            str += getBankOption(id, groupName);
+            id = parseInt(group[0], 10);
+            if (isNaN(id)) {
+                continue;
+            }
+            (inArray(id, others) === false ? main : rest).appendChild(getBankTile(id, group[1], group[3]));
         }
-        document.getElementById('tpay-bank-list').innerHTML = str;
+        bank_selection_form.appendChild(main);
+        bank_selection_form.appendChild(rest);
+        <?php } else { ?>
+        bankList = document.getElementById('tpay-bank-list');
+        clearNode(bankList);
+        for (i in tr_groups) {
+            if (!Object.prototype.hasOwnProperty.call(tr_groups, i)) {
+                continue;
+            }
+            group = tr_groups[i];
+            id = parseInt(group[0], 10);
+            if (isNaN(id)) {
+                continue;
+            }
+            option = getBankOption(id, group[1]);
+            main.appendChild(option);
+        }
+        bankList.appendChild(main);
         <?php } ?>
     };
 
+    function clearNode(node) {
+        while (node.firstChild) {
+            node.removeChild(node.firstChild);
+        }
+    }
+
+    function isSafeLogoUrl(url) {
+        return typeof url === 'string' && /^https:\/\/([a-z0-9\-]+\.)*tpay\.com\/[^\s"'<>]*$/i.test(url);
+    }
+
     function getBankTile(groupId, groupName, logoSrc) {
-        return '<div class="tpay-group-holder tpay-with-logo" id="bank-' + groupId + '" onclick="changeBank(' + groupId + ')">' +
-            '<div class="tpay-group-name">' + groupName + '</div>' +
-            '<div class="tpay-group-logo-holder">' +
-            '<img src="' + logoSrc + '" class="tpay-group-logo" alt="' + groupName + '">' +
-            '</div></div></div>';
+        var holder = document.createElement('div'),
+            name = document.createElement('div'),
+            logoHolder = document.createElement('div'),
+            logo;
+
+        holder.className = 'tpay-group-holder tpay-with-logo';
+        holder.id = 'bank-' + groupId;
+        holder.onclick = function () {
+            changeBank(groupId);
+        };
+        name.className = 'tpay-group-name';
+        name.textContent = String(groupName);
+        logoHolder.className = 'tpay-group-logo-holder';
+        if (isSafeLogoUrl(logoSrc)) {
+            logo = document.createElement('img');
+            logo.className = 'tpay-group-logo';
+            logo.src = logoSrc;
+            logo.alt = String(groupName);
+            logoHolder.appendChild(logo);
+        }
+        holder.appendChild(name);
+        holder.appendChild(logoHolder);
+
+        return holder;
     }
 
     function getBankOption(groupId, groupName) {
-        return '<option value="' + groupId + '" >' + groupName + '</option>';
+        var option = document.createElement('option');
+
+        option.value = String(groupId);
+        option.textContent = String(groupName);
+
+        return option;
     }
 
     function inArray(needle, haystack) {

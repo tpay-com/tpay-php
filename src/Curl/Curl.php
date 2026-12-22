@@ -28,7 +28,7 @@ class Curl extends CurlOptions
     /**
      * Last executed cURL errno
      *
-     * @var string
+     * @var int|string
      */
     private $curlErrorNumber = '';
 
@@ -85,7 +85,7 @@ class Curl extends CurlOptions
     /**
      * Set Curl request data
      *
-     * @param array $postData
+     * @param array|string $postData PHP array or JSON object string
      *
      * @throws TException
      *
@@ -93,7 +93,11 @@ class Curl extends CurlOptions
      */
     public function setPostData($postData)
     {
-        if (!is_array($postData) && !is_array(json_decode($postData, true))) {
+        if (is_string($postData)) {
+            // a JSON string is accepted here, so it must be decoded before its fields are copied
+            $postData = json_decode($postData, true);
+        }
+        if (!is_array($postData)) {
             throw new TException('Parameters are not php or json array');
         }
         foreach ($postData as $key => $value) {
@@ -186,10 +190,35 @@ class Curl extends CurlOptions
      */
     private function getResponseCode($code)
     {
+        $curlDetails = $this->formatCurlErrorSuffix();
         if (array_key_exists($code, HttpCodesDictionary::HTTP_CODES)) {
-            $codeDescription = sprintf('tpay.com server return %s', HttpCodesDictionary::HTTP_CODES[$code]);
+            $codeDescription = sprintf('tpay.com server return %s%s', HttpCodesDictionary::HTTP_CODES[$code], $curlDetails);
             throw new TException($codeDescription);
         }
-        throw new TException(sprintf('Unexpected response from tpay server %s', $code));
+        throw new TException(sprintf('Unexpected response from tpay server %s%s', $code, $curlDetails));
+    }
+
+    /**
+     * Format sanitized cURL errno/error suffix without exposing API keys from request URLs.
+     *
+     * @return string
+     */
+    private function formatCurlErrorSuffix()
+    {
+        $errno = is_numeric($this->curlErrorNumber) ? (int) $this->curlErrorNumber : 0;
+        $error = trim($this->curlError);
+        if (0 === $errno && '' === $error) {
+            return '';
+        }
+        if ('' !== $error) {
+            $redacted = preg_replace('#(/api/(?:gw|cards)/)[^/\s"\'?]+#i', '$1[REDACTED]', $error);
+            $error = is_string($redacted) ? $redacted : $error;
+            $cleaned = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $error);
+            $error = is_string($cleaned) ? $cleaned : $error;
+        }
+
+        return '' !== $error
+            ? sprintf(' (cURL error %d: %s)', $errno, $error)
+            : sprintf(' (cURL error %d)', $errno);
     }
 }

@@ -28,7 +28,7 @@ final class TransactionRefundStatus extends BasicReports
             $result = $this->transactionRefundStatus();
             var_dump($result);
         } catch (TException $e) {
-            var_dump($e->getMessage());
+            echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
         }
     }
 }

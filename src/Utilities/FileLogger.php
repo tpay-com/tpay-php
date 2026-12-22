@@ -2,82 +2,38 @@
 
 namespace Tpay\OriginApi\Utilities;
 
-class FileLogger
-{
-    /** @var null|string */
-    private $logFilePath;
+use Psr\Log\LoggerInterface;
+use ReflectionMethod;
 
-    /** @param null|string $logFilePath */
-    public function __construct($logFilePath)
-    {
-        $this->logFilePath = $logFilePath;
-    }
+$tpayPsrLogHasReturnType = false;
+if (PHP_VERSION_ID >= 80000 && interface_exists(LoggerInterface::class)) {
+    $tpayPsrLogMethod = new ReflectionMethod(LoggerInterface::class, 'log');
+    $tpayPsrLogHasReturnType = method_exists($tpayPsrLogMethod, 'hasReturnType') && $tpayPsrLogMethod->hasReturnType();
+}
 
-    public function log($level, $message, array $context = [])
-    {
-        $this->info($message);
-    }
+if ($tpayPsrLogHasReturnType) {
+    require_once __DIR__.'/Psr3V3LoggerBridge.inc';
 
     /**
-     * @param string $text
-     *
-     * @throws TException
-     *
-     * @deprecated 3.0.0
+     * Logs into daily files (PSR-3 v3). Used only when file logging is enabled explicitly
+     * (Logger::enableLogging(), Logger::setLogPath() or Util::$customLogPatch).
+     * Files are created with 0600 permissions and rotated by size. Keep the log directory outside the web root.
      */
-    public function logLine($text)
+    class FileLogger extends AbstractFileLogger implements LoggerInterface
     {
-        $this->checkLogFile();
-        file_put_contents($this->getLogPath(), $text.PHP_EOL, FILE_APPEND);
+        use Psr3V3LoggerBridge;
     }
-
+} else {
     /**
-     * @param string $message
-     *
-     * @throws TException
+     * Logs into daily files (PSR-3 v1/v2). Used only when file logging is enabled explicitly
+     * (Logger::enableLogging(), Logger::setLogPath() or Util::$customLogPatch).
+     * Files are created with 0600 permissions and rotated by size. Keep the log directory outside the web root.
      */
-    public function info($message)
+    class FileLogger extends AbstractFileLogger implements LoggerInterface
     {
-        $content = json_decode($message, true);
-        $logText = PHP_EOL.'===========================';
-        $logText .= PHP_EOL.$content['title'];
-        $logText .= PHP_EOL.'===========================';
-        $logText .= PHP_EOL.$content['date'];
-        $logText .= PHP_EOL.'ip: '.$content['ip'];
-        $logText .= PHP_EOL;
-        $logText .= $content['message'];
-        $logText .= PHP_EOL;
-
-        $this->checkLogFile();
-        file_put_contents($this->getLogPath(), $logText, FILE_APPEND);
-    }
-
-    /** @return string */
-    private function getLogPath()
-    {
-        $logFileName = sprintf('log_%s.log', date('Y-m-d'));
-
-        if (null !== $this->logFilePath) {
-            $logPath = $this->logFilePath.$logFileName;
-        } else {
-            $logPath = sprintf('%s/../Logs/%s', __DIR__, $logFileName);
-        }
-
-        return $logPath;
-    }
-
-    /** @throws TException */
-    private function checkLogFile()
-    {
-        $logFilePath = $this->getLogPath();
-
-        if (!file_exists($logFilePath)) {
-            file_put_contents($logFilePath, '<?php exit; ?> '.PHP_EOL);
-            chmod($logFilePath, 0644);
-        }
-
-        if (!file_exists($logFilePath) || !is_writable($logFilePath)) {
-            throw new TException('Unable to create or write the log file');
+        public function log($level, $message, array $context = [])
+        {
+            $this->writeLogEntry($level, $message, $context);
         }
     }
 }

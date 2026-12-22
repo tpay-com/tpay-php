@@ -1,4 +1,5 @@
 function CardPayment(url, pubkey) {
+    var $ = window.jQuery || window.$;
     this.url = url;
     this.pubkey = pubkey;
     $("#card_payment_form").attr("action", url);
@@ -8,18 +9,37 @@ function CardPayment(url, pubkey) {
         nameInput = $('#c_name'),
         emailInput = $('#c_email'),
         termsOfServiceInput = $('#tpay-cards-accept-regulations-checkbox');
-    const TRIGGER_EVENTS = 'input change blur';
+    var TRIGGER_EVENTS = 'input change blur';
 
     function SubmitPayment() {
         var cardNumber = numberInput.val().replace(/\s/g, ''),
             cd = cardNumber + '|' + expiryInput.val().replace(/\s/g, '') + '|' + cvcInput.val().replace(/\s/g, '') + '|' + document.location.origin,
             encrypt = new JSEncrypt(),
-            decoded = Base64.decode(pubkey),
+            decoded,
             encrypted;
+        if (!pubkey) {
+            setWrong(numberInput);
+            showElem($('#info_msg_not_valid'));
+            return false;
+        }
+        try {
+            decoded = Base64.decode(pubkey);
+        } catch (e) {
+            setWrong(numberInput);
+            showElem($('#info_msg_not_valid'));
+            return false;
+        }
         $("#card_continue_btn").fadeOut();
         $("#loading_scr").fadeIn();
         encrypt.setPublicKey(decoded);
         encrypted = encrypt.encrypt(cd);
+        if (!encrypted || encrypted === 'false') {
+            $("#loading_scr").fadeOut();
+            $("#card_continue_btn").fadeIn();
+            setWrong(numberInput);
+            showElem($('#info_msg_not_valid'));
+            return false;
+        }
         $("#carddata").val(encrypted);
         $("#card_vendor").val($.payment.cardType(cardNumber));
         numberInput.val('');
@@ -173,13 +193,19 @@ function CardPayment(url, pubkey) {
         return isValidForm;
     }
 
-    $('#card_continue_btn').click(function () {
-        var savedId = $('input[name=savedId]:checked').val();
-        if ((savedId === 'new' || !$('input[name=savedId]').length) && checkForm()) {
+    $('#card_continue_btn').off('click.tpayCard').on('click.tpayCard', function (event) {
+        var savedInputs = $('input[name=savedId]'),
+            savedId = savedInputs.filter(':checked').val();
+        if ((savedId === 'new' || !savedInputs.length) && checkForm()) {
             SubmitPayment();
+            return;
         }
-        if ($.isNumeric(savedId) && validateTos(termsOfServiceInput)) {
+        if (savedInputs.length && savedId && savedId !== 'new' && validateTos(termsOfServiceInput)) {
             $('#saved_card_payment_form').submit();
+            return;
+        }
+        if (event && event.preventDefault) {
+            event.preventDefault();
         }
     });
     numberInput.on(TRIGGER_EVENTS, function () {
@@ -203,12 +229,21 @@ function CardPayment(url, pubkey) {
 
 }
 
-$('document').ready(function () {
-    $('input[name=savedId]').first().prop('checked', "checked");
-    handleForm();
-});
+(function () {
+    var $ = window.jQuery || window.$;
+    if ($) {
+        $(function () {
+            $('input[name=savedId]').first().prop('checked', true);
+            handleForm();
+        });
+    }
+})();
 
 function handleForm() {
+    var $ = window.jQuery || window.$;
+    if (!$) {
+        return;
+    }
     $('input[name=savedId]').each(function () {
         $(this).click(function () {
             if ($(this).is(":checked")) {
