@@ -1,15 +1,14 @@
-var count = 1;
-var contentTpay;
-window.onload = function () {
-    contentTpay = document.getElementById("groups_v").innerHTML;
-};
-document.getElementById("blikcode").onkeyup = function () {
-
-    if (document.getElementById("blikcode").value !== "") {
-        document.getElementById("groups_v").innerHTML = "";
-        count = 0;
-    } else if (count === 0) {
-        document.getElementById("groups_v").innerHTML = contentTpay;
-        count = 1;
+// Hides the bank list while a BLIK code is typed. The list is hidden, not re-rendered,
+// so click handlers attached to the bank tiles keep working.
+(function () {
+    var code = document.getElementById("blikcode");
+    if (!code) {
+        return;
     }
-};
+    code.onkeyup = function () {
+        var groups = document.getElementById("groups_v");
+        if (groups) {
+            groups.style.display = code.value !== "" ? "none" : "";
+        }
+    };
+})();

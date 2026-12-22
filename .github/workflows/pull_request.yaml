@@ -4,22 +4,29 @@ on:
   pull_request:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   check:
+    # Runs code from the pull request: read-only token, no secrets.
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      artifact-url: ${{ steps.plugin-upload.outputs.artifact-url }}
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
+        with:
+          persist-credentials: false
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: 5.6
           extensions: none, curl, dom, mbstring, simplexml, tokenizer, xml, xmlwriter, json
           coverage: none
 
-      - run: composer install --no-dev
+      - run: composer install --no-dev --no-scripts --no-plugins
 
       - run: git archive --output=tpay-php.zip HEAD
 
@@ -27,19 +34,30 @@ jobs:
 
       - run: mkdir sdk && unzip tpay-php.zip -d sdk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         id: plugin-upload
         with:
           name: 'tpay-php'
           path: 'sdk/'
 
-      - uses: actions/github-script@v6
+  comment:
+    # Only posts the artifact link: no checkout, no code from the pull request is executed.
+    # Pull requests from forks get a read-only GITHUB_TOKEN, so the comment is skipped for them.
+    needs: check
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+
+    steps:
+      - uses: actions/github-script@d7906e4ad0b1822421a7e6a35d5ca353c962f410 # v6
+        env:
+          ARTIFACT_URL: ${{ needs.check.outputs.artifact-url }}
         with:
-          github-token: ${{ secrets.TOKEN }}
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: 'Tpay SDK - ${{ steps.plugin-upload.outputs.artifact-url }}'
+              body: 'Tpay SDK - ' + process.env.ARTIFACT_URL
             })

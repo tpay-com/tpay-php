@@ -36,7 +36,10 @@ trait FieldsConfigValidator
             throw new TException('Config is empty');
         }
 
-        $this->dirPath = $_SERVER['DOCUMENT_ROOT'].'/'.str_replace('\\', '/', __NAMESPACE__);
+        $documentRoot = (isset($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT']))
+            ? $_SERVER['DOCUMENT_ROOT']
+            : '';
+        $this->dirPath = $documentRoot.'/'.str_replace('\\', '/', __NAMESPACE__);
         $ready = [];
         $this->setPaymentFields($paymentType);
         $config = $this->checkDeprecatedFields($paymentType, $config);
@@ -97,8 +100,13 @@ trait FieldsConfigValidator
     {
         $this->checkFieldName($name, $this->requestFields);
         $fieldConfig = $this->requestFields[$name];
-        if (false === $fieldConfig[FieldsConfigDictionary::REQUIRED] && (is_null($value) || false === $value)) {
-            return true;
+        if (false === $fieldConfig[FieldsConfigDictionary::REQUIRED]) {
+            if (is_null($value) || false === $value) {
+                return true;
+            }
+            if ('' === $value) {
+                return '';
+            }
         }
         $this->validateFields($name, $value, $fieldConfig);
 
@@ -118,7 +126,7 @@ trait FieldsConfigValidator
             throw new TException('Invalid field name');
         }
         if (!array_key_exists($name, $requestFields)) {
-            throw new TException('Field with this name is not supported '.$name);
+            throw new TException('Field with this name is not supported');
         }
     }
 
@@ -135,7 +143,7 @@ trait FieldsConfigValidator
             foreach ($fieldConfig[FieldsConfigDictionary::VALIDATION] as $validator) {
                 if (0 === strpos($validator, 'maxlength')) {
                     $this->validateMaxLength($value, $validator, $name);
-                } elseif (0 === strpos($validator, 'minlength!')) {
+                } elseif (0 === strpos($validator, 'minlength_')) {
                     $this->validateMinLength($value, $validator, $name);
                 } elseif (FieldsConfigDictionary::OPTIONS === $validator) {
                     $this->validateOptions($value, $fieldConfig[FieldsConfigDictionary::OPTIONS], $name);
@@ -166,26 +174,36 @@ trait FieldsConfigValidator
             $filteredValue = preg_replace(
                 $filters[$filterName],
                 '',
-                $value,
+                (string) $value,
                 -1,
                 $count
             );
             if ($count > 0) {
-                Util::log('Variable Warning!', 'Unsupported signs has been trimmed from '
-                    .$value.' to '.$filteredValue.' in field '.$name);
+                Util::log('Variable Warning!', 'Unsupported signs has been trimmed in field '.$name);
             }
 
             return $filteredValue;
         }
         if ((('mail' === $filterName) && !filter_var($value, FILTER_VALIDATE_EMAIL))
-            || (('url' === $filterName) && !((preg_match('/http:/', $value)) || preg_match('/https:/', $value)))
+            || (('url' === $filterName) && !$this->isValidHttpUrl($value))
         ) {
-            throw new TException(
-                sprintf('Value of field "%s" contains illegal characters. Value: '.$value, $name)
-            );
+            throw new TException(sprintf('Value of field "%s" contains illegal characters', $name));
         }
 
         return $value;
+    }
+
+    /**
+     * Absolute http(s) URL check (anchored scheme, host required, no whitespace/quotes/angle brackets)
+     *
+     * @param mixed $value
+     *
+     * @return bool
+     */
+    private function isValidHttpUrl($value)
+    {
+        return is_string($value)
+            && 1 === preg_match('/^https?:\/\/[^\s"\'<>\/?#@\\\\]+([\/?#][^\s"\'<>]*)?$/iD', $value);
     }
 
     /**

@@ -1,6 +1,13 @@
+includes:
+  - phpstan-baseline.neon
+
 parameters:
-  level: 0
+  bootstrapFiles:
+    - ../vendor/autoload.php
+  level: 5
   paths:
-    - ../src/
+    - ../
   excludePaths:
-    - ../src/View/Templates/
+    - ../examples/
+    - ../vendor/
+    - ../tests/

@@ -29,8 +29,8 @@ class BasicPaymentOptions extends ObjectsHelper
 
     public function setTransactionID($transactionID)
     {
-        if (strpos($transactionID, 'TR-') > 0) {
-            throw new TException('Invalid Transaction ID'.$transactionID);
+        if (!is_string($transactionID) || strlen($transactionID) <= 3 || 0 !== strpos($transactionID, 'TR-')) {
+            throw new TException('Invalid Transaction ID');
         }
         $this->transactionID = $transactionID;
 

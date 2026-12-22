@@ -13,7 +13,7 @@
         "issues": "https://github.com/tpay-com/tpay-php/issues"
     },
     "require": {
-        "php": ">=5.6.0",
+        "php": ">=5.6.1",
         "ext-curl": "*",
         "ext-json": "*",
         "phpseclib/phpseclib": "^2 || ^3",

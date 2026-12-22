@@ -1,4 +1,4 @@
-<form method="POST" action="<?php echo $data['actionPath']; ?>">
+<form method="POST" action="<?php echo Tpay\OriginApi\Utilities\Util::escapeHtml(Tpay\OriginApi\Utilities\Util::sanitizeUrl($data['actionPath'])); ?>">
     <table>
         <tr>
             <td><label for="t_name">Client name*</label></td>
@@ -33,7 +33,7 @@
             <td><select name="currency" id="t_currency" required>
                     <?php
                     foreach ($data['currencies'] as $currencyCode => $currencyName) {
-                        echo "<option value='{$currencyCode}'>{$currencyName}</option>";
+                        echo '<option value="'.Tpay\OriginApi\Utilities\Util::escapeHtml($currencyCode).'">'.Tpay\OriginApi\Utilities\Util::escapeHtml($currencyName).'</option>';
                     }
 ?>
                 </select></td>
@@ -43,11 +43,11 @@
             <td><select name="language" id="t_language" required>
                     <?php
 foreach ($data['languages'] as $language) {
-    echo "<option value='{$language}'>{$language}</option>";
+    echo '<option value="'.Tpay\OriginApi\Utilities\Util::escapeHtml($language).'">'.Tpay\OriginApi\Utilities\Util::escapeHtml($language).'</option>';
 }
 ?>
                 </select></td>
         </tr>
     </table>
-    <input type="submit" value="Build"">
+    <input type="submit" value="Build">
 </form>

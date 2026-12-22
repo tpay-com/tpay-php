@@ -4,12 +4,11 @@ namespace Tpay\OriginApi\Validators;
 
 use Tpay\OriginApi\Dictionaries\FieldsConfigDictionary;
 use Tpay\OriginApi\Utilities\TException;
-use Tpay\OriginApi\Utilities\Util;
 
 trait ResponseFieldsValidator
 {
     /**
-     * Check all variables required in response
+     * Check all variables required in response ($_POST)
      * Parse variables to valid types
      *
      * @param object $paymentType
@@ -20,26 +19,56 @@ trait ResponseFieldsValidator
      */
     public function getResponse($paymentType)
     {
+        return $this->getResponseFromData($paymentType, $_POST);
+    }
+
+    /**
+     * Check all variables required in response given explicitly (e.g. parsed from a JWS-signed request body)
+     * Parse variables to valid types
+     *
+     * @param object $paymentType
+     * @param array  $data        notification fields
+     *
+     * @throws TException
+     *
+     * @return array
+     */
+    public function getResponseFromData($paymentType, array $data)
+    {
         $ready = [];
         $missed = [];
 
         $responseFields = $paymentType->getResponseFields();
 
         foreach ($responseFields as $fieldName => $field) {
-            if (false === Util::post($fieldName, FieldsConfigDictionary::STRING)) {
-                if (true === $field[FieldsConfigDictionary::REQUIRED]) {
+            $postType = (isset($field[FieldsConfigDictionary::TYPE])
+                && FieldsConfigDictionary::ARR === $field[FieldsConfigDictionary::TYPE])
+                ? FieldsConfigDictionary::ARR : FieldsConfigDictionary::STRING;
+            if (isset($data[$fieldName]) && is_array($data[$fieldName]) && FieldsConfigDictionary::ARR !== $postType) {
+                throw new TException(sprintf('Invalid notification field: %s', $fieldName));
+            }
+            if (!isset($data[$fieldName])
+                || (false === $field[FieldsConfigDictionary::REQUIRED] && '' === $data[$fieldName])
+            ) {
+                if (true === $field[FieldsConfigDictionary::REQUIRED] && !isset($data[$fieldName])) {
                     $missed[] = $fieldName;
                 }
             } else {
-                $val = Util::post($fieldName, FieldsConfigDictionary::STRING);
+                $val = FieldsConfigDictionary::ARR === $postType ? (array) $data[$fieldName] : (string) $data[$fieldName];
                 switch ($field[FieldsConfigDictionary::TYPE]) {
                     case FieldsConfigDictionary::STRING:
                         $val = (string) $val;
                         break;
                     case FieldsConfigDictionary::INT:
+                        if (!is_int($data[$fieldName]) && 1 !== preg_match('/^-?[0-9]+$/D', trim($val))) {
+                            throw new TException(sprintf('Field "%s" must be an integer', $fieldName));
+                        }
                         $val = (int) $val;
                         break;
                     case FieldsConfigDictionary::FLOAT:
+                        if (!is_numeric($val)) {
+                            throw new TException(sprintf('Field "%s" must be a float|int number', $fieldName));
+                        }
                         $val = (float) $val;
                         break;
                     case FieldsConfigDictionary::ARR:
@@ -57,7 +86,7 @@ trait ResponseFieldsValidator
         }
         $this->setPaymentFields($paymentType, false);
         foreach ($ready as $fieldName => $fieldVal) {
-            $this->isValidField($fieldName, $fieldVal);
+            $ready[$fieldName] = $this->isValidField($fieldName, $fieldVal);
         }
 
         return $ready;

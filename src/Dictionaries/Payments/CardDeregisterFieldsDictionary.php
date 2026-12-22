@@ -34,7 +34,7 @@ class CardDeregisterFieldsDictionary
             FieldsConfigDictionary::VALIDATION => [
                 FieldsConfigDictionary::STRING,
                 'maxlength_128',
-                FieldsConfigDictionary::MINLENGTH_40,
+                FieldsConfigDictionary::MINLENGTH_32,
             ],
         ],
     ];
@@ -60,11 +60,12 @@ class CardDeregisterFieldsDictionary
                 FieldsConfigDictionary::MINLENGTH_40,
             ],
         ],
-        // carry value of 1 if account has test mode, otherwise parameter not sent
+        // carry value of 1 if account has test mode, otherwise parameter not sent (or 0)
         FieldsConfigDictionary::TEST_MODE => [
             FieldsConfigDictionary::REQUIRED => false,
             FieldsConfigDictionary::TYPE => FieldsConfigDictionary::INT,
-            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::INT],
+            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::OPTIONS],
+            FieldsConfigDictionary::OPTIONS => [0, 1],
         ],
         // Date of accounting/deregistering
         'date' => [

@@ -17,10 +17,10 @@ class Lang extends Keys
      */
     public function setLang($lang)
     {
-        if (array_key_exists($lang, $this->translations)) {
+        if (is_string($lang) && array_key_exists($lang, $this->translations)) {
             $this->currentLanguage = $lang;
         } else {
-            throw new TException('This language is not supported: '.print_r($lang, true));
+            throw new TException('This language is not supported');
         }
     }
 

@@ -10,9 +10,11 @@ class CountryCodeType implements VariableTypesInterface
 {
     public function validateType($value, $name)
     {
-        if (!is_string($value)
-            || (2 !== strlen($value) && 3 !== strlen($value))
-            || (!in_array($value, CountryCodesDictionary::CODES))
+        $code = is_string($value) ? strtoupper($value) : null;
+        if (null === $code
+            || (2 !== strlen($code) && 3 !== strlen($code))
+            || (!array_key_exists($code, CountryCodesDictionary::CODES)
+                && !in_array($code, CountryCodesDictionary::CODES, true))
         ) {
             throw new TException(
                 sprintf('Field "%s" has invalid country code', $name)

@@ -76,6 +76,30 @@ class ObjectsHelper
     protected $secureIP = NotificationsIP::SECURE_IPS;
     protected $validateServerIP = true;
     protected $validateForwardedIP = false;
+
+    /**
+     * Addresses (IP or CIDR) of YOUR reverse proxies / CDN (e.g. Cloudflare ranges).
+     * X-Forwarded-For is taken into account only when the request comes directly (REMOTE_ADDR) from one of them.
+     *
+     * @var array<string>
+     */
+    protected $trustedProxies = [];
+
+    /**
+     * Disables TLS verification of outgoing API requests (local test environments only; logs a warning).
+     * Prefer $curlCaInfo when the CA bundle is missing.
+     *
+     * @var bool
+     */
+    protected $disableTlsVerification = false;
+
+    /**
+     * Optional path to CA bundle used to verify TLS certificates of Tpay API
+     *
+     * @var null|string
+     */
+    protected $curlCaInfo;
+
     protected $transactionApi;
     protected $cardsApi;
     protected $basicClient;
@@ -90,13 +114,61 @@ class ObjectsHelper
      */
     public function requests($url, $params)
     {
-        $this->curl = new Curl();
+        $this->curl = $this->createCurl();
 
         return $this->curl->setRequestUrl($url)
             ->setPostData($params)
             ->enableJSONResponse()
             ->doRequest()
             ->getResult();
+    }
+
+    /**
+     * Disable TLS verification of outgoing API requests (not for production; logs a warning).
+     *
+     * @return $this
+     */
+    public function disableTlsVerification()
+    {
+        $this->disableTlsVerification = true;
+
+        return $this;
+    }
+
+    /** @return $this */
+    public function enableTlsVerification()
+    {
+        $this->disableTlsVerification = false;
+
+        return $this;
+    }
+
+    /**
+     * Set CA bundle used to verify TLS certificates of Tpay API (use it instead of disabling verification)
+     *
+     * @param null|string $caInfo
+     *
+     * @return $this
+     */
+    public function setCurlCaInfo($caInfo)
+    {
+        $this->curlCaInfo = $caInfo;
+
+        return $this;
+    }
+
+    /**
+     * Set trusted reverse proxies / CDN addresses (IP or CIDR) for X-Forwarded-For handling
+     *
+     * @param array<string> $trustedProxies
+     *
+     * @return $this
+     */
+    public function setTrustedProxies(array $trustedProxies)
+    {
+        $this->trustedProxies = array_values($trustedProxies);
+
+        return $this;
     }
 
     /**
@@ -130,7 +202,11 @@ class ObjectsHelper
         return $this;
     }
 
-    /** Enabling validation for CloudFlare protected servers */
+    /**
+     * Enabling validation for CloudFlare / reverse proxy protected servers.
+     * Since 3.0.0 X-Forwarded-For is used ONLY when REMOTE_ADDR is one of trusted proxies
+     * configured with setTrustedProxies() (or $trustedProxies); otherwise it is ignored.
+     */
     public function enableForwardedIPValidation()
     {
         $this->validateForwardedIP = true;
@@ -148,8 +224,27 @@ class ObjectsHelper
         return (new ServerValidator(
             $this->validateServerIP,
             $this->validateForwardedIP,
-            $this->secureIP
+            $this->secureIP,
+            $this->trustedProxies
         )
         )->isValid();
+    }
+
+    /**
+     * Create cURL client for one API request (TLS verification enabled unless explicitly disabled)
+     *
+     * @return Curl
+     */
+    protected function createCurl()
+    {
+        $curl = new Curl();
+        if (!empty($this->curlCaInfo)) {
+            $curl->setCaInfo($this->curlCaInfo);
+        }
+        if (true === $this->disableTlsVerification) {
+            $curl->disableTlsVerification();
+        }
+
+        return $curl;
     }
 }

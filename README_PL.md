@@ -54,26 +54,69 @@ Przykłady użycia: [podstawowy formularz karty](examples/CardBasic.php), [bramk
 
 ## Logi
 
-Biblioteka posiada własny system logowania do zapisywania wszystkich potwierdzeń i powiadomień wysyłanych przez serwer Tpay.com, zapytań wychodzących oraz wyjątków.
-Upewnij się, że katalog `src/Logs` jest zapisywalny i dodaj regułę do Apache `.htaccess` lub NGINX, aby zabronić dostępu do tego obszaru z przeglądarki.
-Pliki logów są tworzone dla każdego dnia oddzielnie w katalogu `Logs`.
+Biblioteka posiada własny system logowania potwierdzeń i powiadomień wysyłanych przez serwer Tpay.com, zapytań wychodzących oraz wyjątków.
+Hasła API, tokeny kart (`cli_auth`), dane kart, kody i aliasy BLIK oraz dane osobowe płatników są maskowane (`[REDACTED]`) przed zapisem.
 
-Logowanie jest domyślnie włączone, ale możesz wyłączyć tę funkcję za pomocą:
- ```php
-Logger::disableLogging();
- ```
+**Od wersji 3.0.0 biblioteka domyślnie nie zapisuje żadnych plików logów.** Logi trafiają wyłącznie do skonfigurowanego loggera:
 
-Możesz także ustawić własną ścieżkę logowania za pomocą tego polecenia:
- ```php
-Logger::setLogPath('/my/own/path/Logs/');
- ```
-
-Możesz też przekazać własny logger kompatybilny z `Psr\Log\LoggerInterface`:
+Przekaż własny logger kompatybilny z `Psr\Log\LoggerInterface` (zalecane):
 ```php
 Logger::setLogger(new CustomLogger());
 ```
 
-Nazwy plików dzienników zostaną przypisane automatycznie.
+Albo włącz logowanie do plików w katalogu **poza katalogiem publicznym serwera WWW** (pliki z uprawnieniami `0600`, osobny na każdy dzień):
+ ```php
+Logger::setLogPath('/my/own/path/Logs/');
+ ```
+
+`Logger::enableLogging()` włącza logowanie do katalogu `src/Logs` biblioteki. Używaj go tylko, gdy biblioteka jest zainstalowana poza katalogiem publicznym
+(katalog zawiera `.htaccess` i `web.config` blokujące dostęp HTTP, ale NGINX je ignoruje - dodaj własną regułę blokującą).
+
+Całe logowanie wyłączysz poleceniem:
+ ```php
+Logger::disableLogging(); // lub Util::$loggingEnabled = false;
+ ```
+
+## Bezpieczeństwo
+
+* **TLS:** zapytania do API weryfikują certyfikat i nazwę hosta Tpay (`CURLOPT_SSL_VERIFYPEER = true`, `CURLOPT_SSL_VERIFYHOST = 2`).
+  Jeśli serwer nie ma pakietu certyfikatów CA, wskaż go przez `$this->setCurlCaInfo('/path/to/cacert.pem')` (lub właściwość `$curlCaInfo`).
+  Weryfikację można wyłączyć tylko jawnie przez `$this->disableTlsVerification()` (lub `$disableTlsVerification = true`) - jest to niebezpieczne,
+  każde takie zapytanie zapisuje ostrzeżenie w logu i zgłasza `E_USER_WARNING`. Nigdy nie używaj tego na produkcji.
+  `CURLOPT_VERBOSE` jest domyślnie wyłączone (libcurl zapisywałby linię żądania z kluczem API do logu błędów serwera);
+  `enableVerbose()` służy wyłącznie do lokalnej diagnostyki.
+* **Odpowiedzi Card API:** odpowiedzi ze statusem płatności lub zwrotu muszą mieć poprawny `sign` obliczony z otrzymanych pól. Odpowiedzi `register_sale` i `presale` zawierające tylko `sale_auth` używają krótkiego podpisu. Kwota, waluta i identyfikatory znane z żądania są porównywane osobno. Adres 3DS musi wskazywać na host Card API po HTTPS.
+* **Powiadomienia:** `CardNotificationHandler::handleNotification()` weryfikuje `sign` powiadomienia przed jego potwierdzeniem.
+* **`sign` kart (powiadomienia, odpowiedzi Card API, `validateCardSign()`):** Tpay skleja pola bez separatorów, dlatego biblioteka
+  wymaga ścisłych formatów i pól wymaganych dla danego typu powiadomienia (`CardSign`): `type` `sale`/`refund`/`deregister`,
+  `test_mode` `0`/`1` lub brak, `sale_auth`/`sale_ref`/`cli_auth` 40 znaków hex na produkcji lub `t` + 39 znaków hex w trybie testowym, `order_id` 1-40 znaków (opcjonalne w powiadomieniach podpisanych JWS) `A-Z a-z 0-9 + / = _ . : # -`,
+  `card` `****1234` lub `1234****`, `currency` 3 cyfry, `amount` z maksymalnie 2 miejscami po przecinku i bez wiodących zer, `date` `RRRR-MM-DD GG:MM:SS`,
+  `status` `correct`/`declined`/`done`. Wszystko inne jest odrzucane (`TException`) przed porównaniem `sign`.
+  Nagłówek `X-Forwarded-For` jest brany pod uwagę tylko dla żądań z Twoich serwerów proxy ustawionych przez `setTrustedProxies(['10.0.0.0/8', ...])`
+  i `enableForwardedIPValidation()`.
+* **Powiadomienia aliasów BLIK:** `BlikAliasNotificationHandler::checkAliasNotification()` wymaga podpisu JWS Tpay (`X-JWS-Signature`) -
+  Tpay podpisuje każde powiadomienie aliasu. Weryfikuje podpis (ta sama weryfikacja co w `JWSVerifiedPaymentNotification`) oraz `id` sprzedawcy;
+  adres IP serwera nie jest sprawdzany, bo Tpay nie publikuje adresów IP powiadomień. Dla powiadomień z sandboxa wywołaj `setJwsProductionMode(false)`.
+  Powiadomienie bez nagłówka `X-JWS-Signature` (lub z pustym) albo z nieprawidłowym podpisem jest zawsze odrzucane (`TException`, nic nie jest
+  wypisywane) - także z adresu IP serwera Tpay i niezależnie od `disableValidationServerIP()`; przestarzałe pole `md5sum` nie jest weryfikowane.
+  **Zmiana zachowania:** usunięto dotychczasową ścieżkę zapasową (brak nagłówka JWS + IP serwera Tpay + `md5sum`) - upewnij się, że serwer WWW / proxy
+  przekazuje nagłówek `X-JWS-Signature` do PHP. `id` musi być dokładnie skonfigurowanym ID sprzedawcy (same cyfry).
+* **Powiadomienia podpisane JWS (`JWSVerifiedPaymentNotification`, aliasy BLIK):** najpierw weryfikowany jest podpis (także daty ważności
+  certyfikatu podpisującego), potem pola są odczytywane **wyłącznie z podpisanego ciała żądania** (obiekt JSON, w przeciwnym razie
+  `application/x-www-form-urlencoded`) - nigdy z `$_POST`. Puste ciało i `multipart/form-data` są odrzucane. `md5sum` / `sign` kart
+  są porównywane w stałym czasie po weryfikacji JWS. Powiadomienia o przelewach (`getNotification()`) i `verifyJwsSignature()`
+  wymagają ID sprzedawcy (konstruktor albo `setMerchantId()`) i odrzucają powiadomienia adresowane do innego konta.
+  `BasicNotificationHandler::checkPayment()` wymaga podpisu JWS (powiadomienie bez niego jest odrzucane), a dla
+  `TRUE` / `PAID` wymaga `tr_paid` = `tr_amount` i `tr_error` = `none`; `test_mode` jest odrzucany w trybie produkcyjnym.
+  Pobieranie certyfikatów ma limit rozmiaru, a zweryfikowane certyfikaty trafiają do cache na maksymalnie dwie godziny.
+  Jeśli nadpisujesz `getRequestBody()` (np. w testach), musi zwracać surowe, podpisane ciało.
+* **Ochrona przed powtórzeniem (opcjonalna):** powiadomienia Tpay nie zawierają znacznika czasu objętego podpisem. Zaimplementuj
+  `NotificationReplayGuardInterface` (wspólny, trwały magazyn odcisków SHA-256 podpisanych ciał) i przekaż go przez `setReplayGuard()`
+  do `JWSVerifiedPaymentNotification` (po przetworzeniu wywołaj `markNotificationProcessed()`) albo `BlikAliasNotificationHandler`
+  (oznaczane automatycznie po `TRUE`). Powtórzone powiadomienie jest odrzucane `TException` z kodem `409`. Logika zamówień i tak powinna być
+  idempotentna (np. ignorować powiadomienie o płatności dla już opłaconego zamówienia).
+* **Szablony:** wszystkie wartości są kodowane (HTML/JS). Ustaw `Util::$libraryPath` (publiczny URL katalogu `src/` biblioteki) - w przeciwnym razie ścieżka jest wyliczana z adresu żądania.
+  Jeśli używasz własnych szablonów (`Util::$customTemplateDirectory`), koduj wartości przez `Util::escapeHtml()` / `Util::escapeJs()` i ogranicz schematy URL przez `Util::sanitizeUrl()`.
 
 ## Niestandardowa ścieżka szablonów
 

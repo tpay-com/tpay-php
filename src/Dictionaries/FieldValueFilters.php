@@ -5,7 +5,8 @@ namespace Tpay\OriginApi\Dictionaries;
 class FieldValueFilters
 {
     const FILTERS = [
-        FieldsConfigDictionary::PHONE => '/[^0-9]\+ /',
+        // removes everything except digits, "+" and space
+        FieldsConfigDictionary::PHONE => '/[^0-9+ ]/',
         FieldsConfigDictionary::NUMBERS => '/[^0-9]/',
         'letters' => '/[^A-Za-z]/',
         'mixed' => '/[^A-Za-z0-9]/',

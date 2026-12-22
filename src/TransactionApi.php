@@ -59,9 +59,9 @@ class TransactionApi extends PaymentBasicForms
         $url = $this->apiURL.$this->trApiKey.'/transaction/create';
 
         $config = $this->prepareConfig($config, true);
-        Util::log('Transaction create request params', print_r($config, true));
+        Util::log('Transaction create request params', print_r(Util::maskSensitiveData($config), true));
         $response = $this->requests($url, $config);
-        Util::log('Transaction create response', print_r($response, true));
+        Util::log('Transaction create response', print_r(Util::maskSensitiveData($response), true));
 
         if (1 !== $response[static::RESULT]) {
             throw new TException(sprintf('Error in %s', $response['err']));

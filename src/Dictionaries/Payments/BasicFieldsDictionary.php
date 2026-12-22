@@ -187,7 +187,7 @@ class BasicFieldsDictionary
          */
         'country' => [
             FieldsConfigDictionary::REQUIRED => false,
-            FieldsConfigDictionary::VALIDATION => ['country_code'],
+            FieldsConfigDictionary::VALIDATION => [FieldsConfigDictionary::COUNTRY_CODE],
         ],
         // Customer phone.
         'phone' => [

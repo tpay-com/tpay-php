@@ -9,8 +9,10 @@
 >
     <projectFiles>
         <directory name='../src/' />
-        <ignoreFiles>
-            <directory name="../src/View/Templates/"/>
-        </ignoreFiles>
     </projectFiles>
+    <globals>
+        <!-- variables available in src/View/Templates/*.php (included by Util::parseTemplate()) -->
+        <var name='data' type='array' />
+        <var name='lang' type='Tpay\OriginApi\Utilities\Lang' />
+    </globals>
 </psalm>

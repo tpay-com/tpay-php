@@ -14,6 +14,7 @@ final class TransactionNotification extends BasicNotificationHandler
         $this->merchantSecret = 'demo';
         $this->merchantId = 1010;
         parent::__construct();
+        // use setJwsProductionMode(false) for sandbox notifications
     }
 
     /** @return array */

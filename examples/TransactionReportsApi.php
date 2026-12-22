@@ -38,7 +38,7 @@ final class TransactionReportsApi extends BasicReports
                 var_dump($result);
             }
         } catch (TException $e) {
-            var_dump($e->getMessage());
+            echo htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
         }
     }
 }

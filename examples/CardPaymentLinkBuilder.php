@@ -92,7 +92,7 @@ final class CardPaymentLinkBuilder extends PaymentCardForms
                 $transactionId
             );
         } catch (TException $e) {
-            echo 'Unable to generate transaction. Reason: '.$e->getMessage();
+            echo 'Unable to generate transaction. Reason: '.htmlspecialchars($e->getMessage(), ENT_QUOTES, 'UTF-8');
         }
     }
 

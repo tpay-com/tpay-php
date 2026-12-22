@@ -22,7 +22,7 @@ class BasicRefunds extends TransactionApi
         Util::log('Refund request', print_r($requestData, true));
         $response = $this->requests($url, $requestData);
         $this->checkError($response);
-        Util::log('Refund response', print_r($response, true));
+        Util::log('Refund response', print_r(Util::maskSensitiveData($response), true));
 
         return $response;
     }
@@ -46,7 +46,7 @@ class BasicRefunds extends TransactionApi
         Util::log('Refund any request', print_r($requestData, true));
         $response = $this->requests($url, $requestData);
         $this->checkError($response);
-        Util::log('Refund any response', print_r($response, true));
+        Util::log('Refund any response', print_r(Util::maskSensitiveData($response), true));
 
         return $response;
     }

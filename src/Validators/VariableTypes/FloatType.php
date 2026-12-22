@@ -9,7 +9,7 @@ class FloatType implements VariableTypesInterface
 {
     public function validateType($value, $name)
     {
-        if (!is_numeric($value) && !is_int($value)) {
+        if (!is_numeric($value)) {
             throw new TException(sprintf('Field "%s" must be a float|int number', $name));
         }
         if ($value < 0) {

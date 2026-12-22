@@ -24,28 +24,39 @@ class PaymentBlik extends TransactionApi
             $response = $this->handleBlik(new PaymentTypeBlikAlias(), $params);
         }
 
-        switch ($response['result']) {
-            case 1:
-                $success = true;
-                break;
-            case 0:
-                if (isset($response[static::ERR]) && 'ERR82' === $response[static::ERR]) {
-                    $apps = [];
-                    foreach ($response['availableUserApps'] as $userApp) {
-                        $apps[] = get_object_vars($userApp);
-                    }
-
-                    return $apps;
-                }
-                $success = false;
-
-                break;
-            default:
-                $success = false;
-                break;
+        if (!is_array($response) || !isset($response[static::RESULT])) {
+            return false;
         }
 
-        return $success;
+        if (1 === $response[static::RESULT] || '1' === $response[static::RESULT]) {
+            return true;
+        }
+
+        if ((0 === $response[static::RESULT] || '0' === $response[static::RESULT])
+            && isset($response[static::ERR])
+            && 'ERR82' === $response[static::ERR]
+        ) {
+            $apps = [];
+            $rawApps = [];
+            if (isset($response['availableUserApps'])) {
+                if (is_array($response['availableUserApps'])) {
+                    $rawApps = $response['availableUserApps'];
+                } elseif (is_object($response['availableUserApps'])) {
+                    $rawApps = get_object_vars($response['availableUserApps']);
+                }
+            }
+            foreach ($rawApps as $userApp) {
+                if (is_array($userApp)) {
+                    $apps[] = $userApp;
+                } elseif (is_object($userApp)) {
+                    $apps[] = get_object_vars($userApp);
+                }
+            }
+
+            return $apps;
+        }
+
+        return false;
     }
 
     /**
@@ -56,33 +67,33 @@ class PaymentBlik extends TransactionApi
      */
     public function handleBlik($type, $params)
     {
-        $params = $this->validateConfig($type, $params);
-
-        switch ($type) {
-            case $type instanceof PaymentTypeT6Standard:
-                $response = $this->blik($params[static::TITLE], $params[FieldsConfigDictionary::CODE]);
-                break;
-            case $type instanceof PaymentTypeT6Register:
-                $response = $this->blik(
-                    $params[static::TITLE],
-                    $params[FieldsConfigDictionary::CODE],
-                    $params[static::ALIAS]
-                );
-                break;
-            case $type instanceof PaymentTypeBlikAlias:
-                $response = $this->blik($params[static::TITLE], '', $params[static::ALIAS]);
-                break;
-            default:
-                throw new TException('Undefined transaction type!');
+        if (!($type instanceof PaymentTypeT6Standard)
+            && !($type instanceof PaymentTypeT6Register)
+            && !($type instanceof PaymentTypeBlikAlias)
+        ) {
+            throw new TException('Undefined transaction type!');
         }
 
-        return $response;
+        $params = $this->validateConfig($type, $params);
+
+        if ($type instanceof PaymentTypeT6Standard) {
+            return $this->blik($params[static::TITLE], $params[FieldsConfigDictionary::CODE]);
+        }
+        if ($type instanceof PaymentTypeT6Register) {
+            return $this->blik(
+                $params[static::TITLE],
+                $params[FieldsConfigDictionary::CODE],
+                $params[static::ALIAS]
+            );
+        }
+
+        return $this->blik($params[static::TITLE], '', $params[static::ALIAS]);
     }
 
     /**
-     * @param string $title
-     * @param string $code
-     * @param string $alias
+     * @param string       $title
+     * @param string       $code
+     * @param array|string $alias
      *
      * @return array
      */
@@ -91,7 +102,7 @@ class PaymentBlik extends TransactionApi
         if (empty($title) || !is_string($title)) {
             throw new TException('Transaction title is empty or invalid');
         }
-        $config['title'] = $title;
+        $config = ['title' => $title];
         if (!empty($code)) {
             $config[FieldsConfigDictionary::CODE] = $code;
         }
@@ -100,9 +111,9 @@ class PaymentBlik extends TransactionApi
         }
 
         $url = $this->apiURL.$this->trApiKey.'/transaction/blik';
-        Util::log('Blik request params', print_r($config, true));
+        Util::log('Blik request params', print_r(Util::maskSensitiveData($config), true));
         $res = $this->requests($url, $config);
-        Util::log('Blik response', print_r($res, true));
+        Util::log('Blik response', print_r(Util::maskSensitiveData($res), true));
 
         return $res;
     }

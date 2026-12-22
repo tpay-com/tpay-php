@@ -36,7 +36,7 @@ class PaymentCardForms extends PaymentCard
             $config['desc']
         );
 
-        Util::log('card register sale', print_r($apiResponse, true));
+        Util::log('card register sale', print_r(Util::maskSensitiveData($apiResponse), true));
         if (!is_array($apiResponse)
             || !isset($apiResponse[CardDictionary::RESULT])
             || !isset($apiResponse[CardDictionary::SALE_AUTH])

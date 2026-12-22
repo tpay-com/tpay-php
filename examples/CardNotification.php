@@ -31,11 +31,10 @@ final class CardNotification extends CardNotificationHandler
 
     private function getTpayNotification()
     {
-        // If you want to disable server IP validation, run this command (not recommended):
-        $this->disableValidationServerIP();
-        // If you use proxy communication and want to check for Tpay server IP at HTTP_X_FORWARDED_FOR, fun this command:
-        $this->enableForwardedIPValidation();
-        // Check Tpay server IP and validate parameters
+        // If your shop is behind a reverse proxy / CDN, pass ITS addresses (IP or CIDR) to setTrustedProxies()
+        // and call enableForwardedIPValidation() - X-Forwarded-For is then trusted only for requests coming from it.
+        // Never disable server IP validation in production.
+        // Check Tpay server IP, validate parameters and the notification "sign"
         $notification = $this->handleNotification();
         // Get order details from your DB
         $shopOrderData = $this->getOrderDetailsFromDatabase($notification['order_id']);
