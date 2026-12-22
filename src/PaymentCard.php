@@ -84,7 +84,7 @@ class PaymentCard extends CardApi
      * @param string $status
      * @param string $testMode
      * @param string $sale
-     * @param string $reason
+     * @param mixed  $reason
      * @param string $saleRef
      *
      * @throws TException

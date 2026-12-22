@@ -183,6 +183,7 @@ class CardSignCanonicalizationTest extends NotificationTestCase
             .TestCardNotificationHandler::VERIFICATION_CODE);
 
         $handler->validateCardSign($sign, self::SALE_AUTH, '****1111', '2026-12-15 10:00:00', 'correct');
+        $this->addToAssertionCount(1);
     }
 
     public function testValidateCardSignCoversSaleRefOfRefund()

@@ -7,4 +7,3 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [3.0.0] - Unreleased
 
 Major release with backward-incompatible changes: read [UPGRADE.md](UPGRADE.md) before updating and change the Composer constraint to `^3.0`.
-

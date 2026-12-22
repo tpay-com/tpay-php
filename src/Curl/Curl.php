@@ -206,7 +206,7 @@ class Curl extends CurlOptions
     private function formatCurlErrorSuffix()
     {
         $errno = is_numeric($this->curlErrorNumber) ? (int) $this->curlErrorNumber : 0;
-        $error = is_string($this->curlError) ? trim($this->curlError) : '';
+        $error = trim($this->curlError);
         if (0 === $errno && '' === $error) {
             return '';
         }

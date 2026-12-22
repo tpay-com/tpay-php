@@ -34,9 +34,9 @@ class BasicReports extends TransactionApi
 
         $this->checkError($response);
         $rawReport = isset($response[static::REPORT]) && is_string($response[static::REPORT])
-            ? base64_decode($response[static::REPORT])
+            ? (string) base64_decode($response[static::REPORT])
             : '';
-        $response[static::REPORT] = is_string($rawReport) ? $rawReport : '';
+        $response[static::REPORT] = $rawReport;
         if (false === $raw) {
             $response = $this->associateReportArray($response);
         }
@@ -67,14 +67,14 @@ class BasicReports extends TransactionApi
     private function associateReportArray($response)
     {
         if (!isset($response['report']) || !is_string($response['report']) || '' === trim($response['report'])) {
-            return null;
+            return;
         }
 
         $reportCsvRows = $this->parseCsvRows($response['report']);
         $reportCsvRows = $this->removeCsvHeader($reportCsvRows);
 
         if (count($reportCsvRows) < 2) {
-            return null;
+            return;
         }
 
         $columnNames = $this->removeLineCounterColumn((array) array_shift($reportCsvRows));
@@ -83,7 +83,7 @@ class BasicReports extends TransactionApi
         }
         $columnCount = count($columnNames);
         if (0 === $columnCount) {
-            return null;
+            return;
         }
 
         $result = [];

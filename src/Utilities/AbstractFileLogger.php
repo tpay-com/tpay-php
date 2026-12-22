@@ -198,7 +198,7 @@ abstract class AbstractFileLogger extends AbstractLogger implements LoggerInterf
         if (file_exists($oldest)) {
             @unlink($oldest);
         }
-        for ($i = self::MAX_ROTATED_FILES - 1; $i >= 1; --$i) {
+        for ($i = self::MAX_ROTATED_FILES - 1; $i >= 1; $i--) {
             $src = $logFilePath.'.'.$i;
             $dst = $logFilePath.'.'.($i + 1);
             if (file_exists($src)) {

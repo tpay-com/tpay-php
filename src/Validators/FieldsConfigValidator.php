@@ -94,7 +94,7 @@ trait FieldsConfigValidator
      * @param string $name  field name
      * @param mixed  $value field value
      *
-     * @return bool
+     * @return mixed the value, filtered when the field has a filter; true for an empty optional field
      */
     private function isValidField($name, $value)
     {

@@ -42,7 +42,7 @@ class CardOptions extends ObjectsHelper
     /** @var string */
     protected $clientAuthCode = '';
 
-    /** @var string */
+    /** @var float|int|string */
     protected $amount;
 
     /** @var null|string */
@@ -175,7 +175,7 @@ class CardOptions extends ObjectsHelper
     }
 
     /**
-     * @param string $amount
+     * @param float|int|string $amount
      *
      * @return $this
      */

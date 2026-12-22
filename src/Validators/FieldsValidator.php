@@ -11,7 +11,7 @@ trait FieldsValidator
     /**
      * FieldsConfigValidator card currency code
      *
-     * @param string $currency
+     * @param mixed $currency
      *
      * @throws TException
      *

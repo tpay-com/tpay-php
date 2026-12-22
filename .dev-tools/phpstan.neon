@@ -11,3 +11,6 @@ parameters:
     - ../examples/
     - ../vendor/
     - ../tests/
+    # FileLogger is declared once per PSR-3 version and analysis runs with psr/log 3, so the v1/v2 branch
+    # always fails; the logic is in AbstractFileLogger, which is analysed.
+    - ../src/Utilities/FileLogger.php
