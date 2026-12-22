@@ -16,9 +16,15 @@ class BasicNotificationHandlerTest extends NotificationTestCase
 {
     const SECRET = 'sekret_sklepu_A_123456';
 
-    /** @before */
-    public function setJwsHeader()
+    /**
+     * Sets the JWS header after the globals are backed up, whatever order PHPUnit runs the hooks in
+     * (PHPUnit 5.7 runs the hooks of a subclass first).
+     *
+     * @before
+     */
+    public function backupGlobals()
     {
+        parent::backupGlobals();
         $_SERVER['HTTP_X_JWS_SIGNATURE'] = 'header..signature';
     }
 
